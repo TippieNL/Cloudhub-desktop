@@ -54,3 +54,24 @@ None of these has been made. Each is additive and would not break the web or And
    `WHERE created_by = ?` instead of 403.
 4. **Viewers and sharing.** Either add `/api/shares/create` to `$writeExemptPost`, or correct the
    README. The two disagree today.
+
+## How it was tested
+
+Every push runs all of this in GitHub Actions, always against a CloudHub server made for the test and
+thrown away afterwards:
+
+| Test | Covers |
+|---|---|
+| Unit tests, with a server in memory | Sign-in, cookies, CSRF, expired sessions, two-step verification, uploads that break off, downloads, permissions, errors |
+| Live tests | The same against the real PHP code and database |
+| UI test, on Windows Server 2025 and Windows 11 | The real app, worked with mouse and keyboard: every page, the viewer, dragging in and out, transfers, notifications, taskbar, tray, starting with Windows, two-step verification, the rights of a viewer |
+| Installer test | Installing, updating, removing, and the portable version |
+
+**Not tested**, because no machine was at hand for it:
+
+- Windows 10. The app is built for it and avoids what it lacks, but it has not run there. The Windows 11
+  machine has an ARM processor, which runs the 64-bit Intel version through emulation.
+- Sound. Build machines have no sound card, so music gets as far as its title there and nobody has heard a film.
+- A real text message. The code was taken from the test server's log.
+- A server on a phone, and one behind HTTPS with a public certificate.
+- Two screens, and screens with a scale other than 100%.

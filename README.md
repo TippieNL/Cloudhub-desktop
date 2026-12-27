@@ -3,12 +3,18 @@
 A native Windows app for a [CloudHub 2](https://github.com/TippieNL/Cloudhub-2) file server. It works
 with the server as it is: nothing has to be installed or changed there.
 
+![A folder with pictures, as tiles](docs/images/files.png)
+
 - **Files** like in Explorer: list and tiles, search, sort, filter, drag and drop, copy and paste, right-click menus
 - **Transfers** that survive a lost connection and a restart: several at once, pause, resume, retry, name conflicts
 - **Viewer** for pictures, film with subtitles, music, PDF, text and code, played from the server without downloading first
 - **Favorites, share links, trash and versions**, storage overview, and user management for administrators
 - **Several servers**, on the local network or over HTTPS, with two-step verification by text message
 - **Windows**: notifications, progress on the taskbar, tray icon, dark and light, starts with Windows if you want
+
+| A film with subtitles | Transfers | Dark |
+|---|---|---|
+| ![A film playing from the server](docs/images/film.png) | ![An upload with its speed and time left](docs/images/transfers.png) | ![The same folder as a list, in the dark theme](docs/images/dark.png) |
 
 ## Install
 
