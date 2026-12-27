@@ -7,7 +7,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <ScrollViewer x:Name="Scroller" ZoomMode="Enabled" MinZoomFactor="0.01" MaxZoomFactor="20" HorizontalScrollMode="Enabled" VerticalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" SizeChanged="OnRoomChanged" ViewChanged="OnViewChanged" IsTabStop="False">
+        <ScrollViewer x:Name="Scroller" ZoomMode="Enabled" MinZoomFactor="0.1" MaxZoomFactor="20" HorizontalScrollMode="Enabled" VerticalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" SizeChanged="OnRoomChanged" ViewChanged="OnViewChanged" IsTabStop="False">
             <Canvas x:Name="Sheet" HorizontalAlignment="Center" VerticalAlignment="Center" Background="Transparent" PointerWheelChanged="OnWheel" PointerPressed="OnPressed" PointerMoved="OnMoved" PointerReleased="OnReleased" PointerCaptureLost="OnReleased" DoubleTapped="OnDoubleTapped">
                 <Image x:Name="Picture" Stretch="Fill" RenderTransformOrigin="0.5,0.5">
                     <Image.RenderTransform><RotateTransform x:Name="Turn" /></Image.RenderTransform>

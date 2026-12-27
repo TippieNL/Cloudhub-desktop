@@ -29,7 +29,7 @@ var results = new List<(string Name, string? Problem, double Seconds)>();
 void Start(params string[] arguments)
 {
     app = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false })!;
-    robot.Window = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id), new PropertyCondition(AutomationElement.NameProperty, "CloudHub Desktop"))), "the window", 40);
+    robot.Window = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id), new PropertyCondition(AutomationElement.ClassNameProperty, "WinUIDesktopWin32WindowClass"))), "the window", 40);
     MoveWindow(robot.Window.Current.NativeWindowHandle, 40, 30, 1360, 860, true);
     SetForegroundWindow(robot.Window.Current.NativeWindowHandle);
 }
@@ -117,7 +117,7 @@ Step("A picture opens, zooms and turns", () =>
     robot.Shot("Picture turned, with information");
     robot.Press("Information");
 });
-foreach (var (file, wanted) in new[] { ("Dusk.webp", "%"), ("Dusk.avif", "%"), ("Mark.svg", "%"), ("Sunrise.gif", "%"), ("Taken upright.jpg", "%"), ("Badge.png", "%") })
+foreach (var (file, wanted) in new[] { ("Dusk.webp", "%"), ("Dusk.avif", "%"), ("Mark.svg", "%"), ("Panorama.jpg", "%"), ("Sunrise.gif", "%"), ("Taken upright.jpg", "%"), ("Badge.png", "%") })
     Step($"{file} is shown, or it is explained why not", () =>
     {
         while (robot.TextOf("ViewerTitle") != file) { robot.Press("NextButton"); if (robot.Find("NextButton").Current.IsEnabled is false && robot.TextOf("ViewerTitle") != file) for (var i = 0; i < 15; i++) robot.Key(Keys.Left); }

@@ -55,7 +55,9 @@ public partial class App : Application
         {
             // Without a window there is nothing to show it in, and staying behind unseen would be worse.
             Report(e);
-            Native.MessageBox(0, $"CloudHub Desktop can't start.\n\n{e.Message}\n\nMore about it is in {Path.Combine(Paths.DataFolder, "errors.log")}", "CloudHub Desktop", Native.MessageBoxError);
+            // The installer of a version that does work must be able to replace this one while the message is up.
+            Program.OnQuit(() => Environment.Exit(1));
+            Native.MessageBox(0, $"{e.Message}\n\nMore about it is in {Path.Combine(Paths.DataFolder, "errors.log")}", "CloudHub Desktop can't start", Native.MessageBoxError);
             Environment.Exit(1);
         }
     }

@@ -37,6 +37,8 @@ Check 'a silent installation starts nothing' { -not (Running) }
 
 Start-Process $exe
 Check 'it starts and shows a window' { (Running).MainWindowTitle -eq 'CloudHub Desktop' }
+Start-Sleep 2
+Check 'without trouble' { -not (Test-Path "$data\errors.log") }
 $first = (Running).Id
 Start-Process $exe -Wait
 Check 'a second start hands over to the first' { (Running).Count -eq 1 -and (Running).Id -eq $first }

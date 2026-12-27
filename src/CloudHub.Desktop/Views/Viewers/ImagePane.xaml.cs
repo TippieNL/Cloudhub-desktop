@@ -18,6 +18,9 @@ public sealed partial class ImagePane : UserControl, IPane
 {
     /// <summary>Pictures larger than this are decoded smaller; 8000 by 6000 already takes 190 MB of memory.</summary>
     private const double MostPixels = 48_000_000, LongestSide = 12_000;
+    /// <summary>The scroller zooms out to a tenth at most, so a large picture gets a sheet that fits any window at that zoom.</summary>
+    private const double LongestSheet = 2500;
+    private const double LeastZoom = 0.1, MostZoom = 20;
 
     private double _width, _height;
     private int _angle;
@@ -107,19 +110,21 @@ public sealed partial class ImagePane : UserControl, IPane
         ZoomText.Text = "";
     }
 
-    // ---- Size and place. The sheet has one unit for each pixel of the picture, and the scroller zooms it. ----
+    // ---- Size and place. The sheet has one unit for each pixel of the picture, or for a few of a large one, and the scroller zooms it. ----
 
+    private double PixelsPerUnit => Math.Max(1, Math.Max(_width, _height) / LongestSheet);
     /// <summary>The zoom at which a pixel of the picture is a pixel of the screen.</summary>
-    private float Actual => (float)(1 / (XamlRoot?.RasterizationScale ?? 1));
+    private float Actual => (float)(PixelsPerUnit / (XamlRoot?.RasterizationScale ?? 1));
     private bool Lying => _angle % 180 != 0;
 
     private void Lay()
     {
         if (_width <= 0) return;
-        (Picture.Width, Picture.Height, Turn.Angle) = (_width, _height, _angle);
-        (Sheet.Width, Sheet.Height) = Lying ? (_height, _width) : (_width, _height);
-        Canvas.SetLeft(Picture, (Sheet.Width - _width) / 2);
-        Canvas.SetTop(Picture, (Sheet.Height - _height) / 2);
+        var (width, height) = (_width / PixelsPerUnit, _height / PixelsPerUnit);
+        (Picture.Width, Picture.Height, Turn.Angle) = (width, height, _angle);
+        (Sheet.Width, Sheet.Height) = Lying ? (height, width) : (width, height);
+        Canvas.SetLeft(Picture, (Sheet.Width - width) / 2);
+        Canvas.SetTop(Picture, (Sheet.Height - height) / 2);
         Scroller.UpdateLayout();
         if (_fitted) Fit();
     }
@@ -138,7 +143,7 @@ public sealed partial class ImagePane : UserControl, IPane
     {
         if (_width <= 0) return;
         _fitted = false;
-        var to = (float)Math.Clamp(zoom, 0.01, 20);
+        var to = (float)Math.Clamp(zoom, LeastZoom, MostZoom);
         var at = around ?? new Point(Scroller.ActualWidth / 2, Scroller.ActualHeight / 2);
         var on = Scroller.TransformToVisual(Sheet).TransformPoint(at);
         Scroller.ChangeView(on.X * to - at.X, on.Y * to - at.Y, to, true);
