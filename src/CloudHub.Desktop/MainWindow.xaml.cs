@@ -90,6 +90,7 @@ public sealed partial class MainWindow : Window
 
     public void BringToFront()
     {
+        if (_exiting) return;
         AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         Activate();
@@ -114,6 +115,8 @@ public sealed partial class MainWindow : Window
 
     private void OnSettingsChanged()
     {
+        // The last change is the place of the window, saved while it closes.
+        if (_exiting) return;
         UseTheme();
         _tray.IsVisible = _settings.Current.CloseToTray;
     }
@@ -358,6 +361,7 @@ public sealed partial class MainWindow : Window
     {
         if (_exiting) return;
         _exiting = true;
+        Program.Leave();
         Program.EndWithin(TimeSpan.FromSeconds(10));
         try
         {

@@ -31,6 +31,7 @@ Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_TRACE", Path.Combine(work, 
 if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); EndWelcome(); KeepTerminalsAway(); }
 
 var robot = new Robot(shots);
+var began = DateTime.Now;
 Process app = null!;
 var results = new List<(string Name, string? Problem, double Seconds)>();
 
@@ -53,6 +54,7 @@ void Stop()
     if (app.HasExited) return;
     PostMessage(robot.Window.Current.NativeWindowHandle, 0x10, 0, 0);
     if (!app.WaitForExit(15000)) { app.Kill(); throw new ExpectationException("The app did not close."); }
+    if (app.ExitCode != 0) throw new ExpectationException($"The app ended with code {app.ExitCode:X8}.");
 }
 
 // Without a window or a sign-in, every step after it would fail for the same reason.
@@ -658,24 +660,38 @@ Step("Settings change the look at once", () =>
     Page("Home");
     robot.Shot("Home, dark");
 });
-Step("Closing the window can leave it beside the clock", () =>
+Step("Closing the window can leave it beside the clock", () => WithTheRightsOfExplorer(() =>
 {
     Page("Settings");
     robot.Press(robot.Reveal("CloseToTraySwitch"));
     var hwnd = robot.Window.Current.NativeWindowHandle;
-    PostMessage(hwnd, 0x10, 0, 0);
-    Until(() => !IsWindowVisible(hwnd), "the window to go");
-    Thread.Sleep(1500);
-    robot.Screen("Beside the clock");
-    if (app.HasExited) throw new ExpectationException("It closed for real.");
+    void Close()
+    {
+        Pause();
+        PostMessage(hwnd, 0x10, 0, 0);
+        Until(() => !IsWindowVisible(hwnd), "the window to go");
+        Thread.Sleep(1500);
+        if (app.HasExited) throw new ExpectationException("It closed for real.");
+    }
+    Close();
     // Starting it again brings the same window back.
-    Console.WriteLine($"    {DateTime.Now:HH:mm:ss.fff} a second start");
-    using var second = OrdinaryRights.Start(exe);
-    Until(() => IsWindowVisible(hwnd), "the window to come back", 20);
-    if (!second.WaitForExit(10000)) throw new ExpectationException("A second one is running.");
-    SetForegroundWindow(hwnd);
-    robot.Press(robot.Reveal("CloseToTraySwitch"));
-});
+    using (var second = asAdministrator ? Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false })! : OrdinaryRights.Start(exe))
+    {
+        Until(() => IsWindowVisible(hwnd), "the window to come back after a second start", 20);
+        if (!second.WaitForExit(10000)) throw new ExpectationException("A second one is running.");
+    }
+    robot.Find("CloseToTraySwitch");
+    Close();
+    robot.Click(TrayIcon());
+    Until(() => IsWindowVisible(hwnd), "the window to come back after a click on the icon");
+    robot.Find("CloseToTraySwitch");
+    Close();
+    robot.Click(TrayIcon(), right: true);
+    var exit = Wait(() => Popup("Exit"), "the menu of the icon");
+    robot.Screen("The menu beside the clock");
+    robot.Click(exit);
+    if (!app.WaitForExit(15000)) throw new ExpectationException("It is still running.");
+}));
 // This changes a setting of Windows itself, so not on somebody's own PC.
 if (Environment.GetEnvironmentVariable("CI") is not null) Step("It can start with Windows", () =>
 {
@@ -690,6 +706,9 @@ if (Environment.GetEnvironmentVariable("CI") is not null) Step("It can start wit
 Step("It closes", Stop);
 Step("After a restart it is still signed in", () =>
 {
+    Start();
+    // And once more, while the first is still busy closing.
+    PostMessage(robot.Window.Current.NativeWindowHandle, 0x10, 0, 0);
     Start();
     if (opened != new System.Windows.Rect(40, 30, 1360, 860)) throw new ExpectationException($"The window opened at {opened} instead of where it was.");
     robot.Find("AccountButton", 30);
@@ -753,9 +772,15 @@ Step("Somebody who may only look can't change anything", () =>
     robot.Shot("Viewer");
 });
 Step("It closes", Stop);
+Step("Nothing crashed on the way", () =>
+{
+    using var log = new EventLog("Application");
+    var crashes = log.Entries.Cast<EventLogEntry>().Where(e => e.TimeGenerated >= began && (e.Source is ".NET Runtime" or "Application Error") && e.Message.Contains("CloudHubDesktop")).Select(e => $"{e.TimeGenerated:HH:mm:ss} {e.Message}").ToList();
+    var reports = new[] { data, Path.Combine(work, "data of the second") }.Select(f => Path.Combine(f, "errors.log")).Where(File.Exists).Select(File.ReadAllText).ToList();
+    if (crashes.Count + reports.Count > 0) throw new ExpectationException(string.Join('\n', crashes.Concat(reports)));
+});
 
 Console.WriteLine();
-foreach (var errors in new[] { data, Path.Combine(work, "data of the second") }.Select(f => Path.Combine(f, "errors.log")).Where(File.Exists)) Console.WriteLine($"errors.log:\n{File.ReadAllText(errors)}");
 var failed = results.Count(r => r.Problem is not null);
 Console.WriteLine($"{results.Count - failed} of {results.Count} steps passed.");
 return failed == 0 ? 0 : 1;

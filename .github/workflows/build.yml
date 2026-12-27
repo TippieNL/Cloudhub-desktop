@@ -53,6 +53,8 @@ jobs:
         shell: pwsh
         # In one step: on Windows the server ends together with the step that started it.
         run: |
+          # The Windows 11 machine keeps opening a terminal that asks to update Linux, on top of the app.
+          reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe" /v Debugger /d "$env:SystemRoot\System32\systray.exe" /f | Out-Null
           # EXPERIMENT: what a crash was about.
           $dumps = "$env:RUNNER_TEMP\dumps"; New-Item $dumps -ItemType Directory | Out-Null
           $key = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\CloudHubDesktop.exe"

@@ -91,6 +91,8 @@ internal static unsafe partial class Native
     // Drag and drop with other programs
     [StructLayout(LayoutKind.Sequential)] public struct ThreadInput { public int Size; public uint Flags; public nint Active, Focus, Capture, Menu, Moving, Caret; public int Left, Top, Right, Bottom; }
     [LibraryImport("kernel32")] public static partial uint GetCurrentThreadId();
+    [LibraryImport("kernel32")] public static partial nint GetCurrentProcess();
+    [LibraryImport("kernel32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool TerminateProcess(nint process, uint code);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetGUIThreadInfo(uint thread, ref ThreadInput info);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ScreenToClient(nint window, ref Point point);
     [LibraryImport("ole32")] public static partial int OleInitialize(nint reserved);

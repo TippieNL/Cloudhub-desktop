@@ -119,7 +119,7 @@ public partial class App : Application
 public static class Program
 {
     private static readonly string Key = "CloudHub-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(App.Paths.DataFolder.ToLowerInvariant())))[..16];
-    private static EventWaitHandle? _quit;
+    private static EventWaitHandle? _quit, _leaving;
 
     [STAThread]
     public static int Main(string[] args)
@@ -129,13 +129,14 @@ public static class Program
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
         // One per settings folder: two would overwrite each other's transfer list.
-        var first = AppInstance.FindOrRegisterForKey(Key);
-        if (!first.IsCurrent)
+        for (var tries = 0; AppInstance.FindOrRegisterForKey(Key) is { IsCurrent: false } first; tries++)
         {
+            // One on its way out opens nothing any more: wait until it has gone, and take its place.
+            if (IsLeaving() && tries < 150) { Thread.Sleep(100); continue; }
             var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
             // Not on this thread, which has to keep handling messages in the meantime.
-            Task.Run(async () => await first.RedirectActivationToAsync(activation)).Wait(TimeSpan.FromSeconds(10));
-            return 0;
+            try { Task.Run(async () => await first.RedirectActivationToAsync(activation)).Wait(TimeSpan.FromSeconds(10)); return 0; }
+            catch (AggregateException) when (tries < 150) { Thread.Sleep(100); /* it went at that very moment */ }
         }
         Native.OleInitialize(0);
         Application.Start(p =>
@@ -143,6 +144,9 @@ public static class Program
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
             _ = new App();
         });
+        // Everything is saved by now. An ordinary end would still let every library clean up, and that of Windows for PDF
+        // crashes over it on a PC without a graphics card.
+        Native.TerminateProcess(Native.GetCurrentProcess(), 0);
         return 0;
     }
 
@@ -151,6 +155,21 @@ public static class Program
     {
         _quit = new EventWaitHandle(false, EventResetMode.AutoReset, Key + "-quit");
         ThreadPool.RegisterWaitForSingleObject(_quit, (_, _) => quit(), null, Timeout.Infinite, executeOnlyOnce: true);
+    }
+
+    /// <summary>Tell a second start that this one no longer opens windows.</summary>
+    internal static void Leave() => _leaving = new EventWaitHandle(true, EventResetMode.ManualReset, Key + "-leaving");
+
+    private static bool IsLeaving()
+    {
+        try
+        {
+            if (!EventWaitHandle.TryOpenExisting(Key + "-leaving", out var sign)) return false;
+            sign.Dispose();
+            return true;
+        }
+        // Started as administrator, and this one is not.
+        catch (UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>For when the app is asked to stop but something inside it keeps it alive.</summary>

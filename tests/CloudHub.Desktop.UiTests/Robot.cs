@@ -42,7 +42,7 @@ public sealed class Robot(string shots)
     public AutomationElement Reveal(string id)
     {
         var e = Wait(() => Window.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id)), $"“{id}” anywhere on the page");
-        bool InSight() { var (it, all) = (e.Current.BoundingRectangle, Window.Current.BoundingRectangle); return !e.Current.IsOffscreen && it.Top > all.Top + 60 && it.Bottom < all.Bottom - 60; }
+        bool InSight() { var (it, all) = (e.Current.BoundingRectangle, Window.Current.BoundingRectangle); return !e.Current.IsOffscreen && it.Top > all.Top + 60 && it.Bottom < all.Bottom - 26; }
         if (InSight()) return e;
         // As somebody without a mouse gets there, and otherwise with the wheel.
         var passed = new List<string>();
@@ -253,6 +253,24 @@ public sealed class Robot(string shots)
         var bar = AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_TrayWnd"));
         return Wait(() => bar.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>()
             .LastOrDefault(b => b.Current.Name.Contains("CloudHub Desktop")), "the button on the taskbar").Current.BoundingRectangle;
+    }
+
+    /// <summary>The icon of the app beside the clock, where Windows first puts it: under the arrow.</summary>
+    public static AutomationElement TrayIcon()
+    {
+        static AutomationElement? Under(AutomationElement parent) => parent.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>()
+            .FirstOrDefault(b => b.Current.Name.StartsWith("CloudHub Desktop") && b.Current.AutomationId.Contains("NotifyItem"));
+        var bar = AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_TrayWnd"));
+        var arrow = bar.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>().First(b => b.Current.Name.Contains("Hidden Icons", StringComparison.OrdinalIgnoreCase));
+        ((InvokePattern)arrow.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Thread.Sleep(800);
+        AutomationElement? Overflow() => AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().FirstOrDefault(w => w.Current.ClassName.Contains("Overflow"));
+        try { return Wait(() => Under(bar) ?? (Overflow() is { } o ? Under(o) : null), "the icon beside the clock", 8); }
+        catch (ExpectationException)
+        {
+            Console.WriteLine($"    under the arrow: {(Overflow() is { } o ? string.Join(" | ", o.FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>().Select(e => $"{e.Current.ControlType.ProgrammaticName} {e.Current.AutomationId} “{e.Current.Name}”")) : "nothing")}");
+            throw;
+        }
     }
 
     /// <summary>The strip under the icon, where the progress is. Asked for anew each time: the button moves when others come and go.</summary>
