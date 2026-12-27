@@ -17,13 +17,16 @@ $exe = "$app\CloudHubDesktop.exe"
 $data = "$env:LocalAppData\CloudHub Desktop"
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
-function Check([string] $what, [scriptblock] $test) {
-    for ($i = 0; $i -lt 40; $i++) { if (& $test) { "ok      $what"; return }; Start-Sleep -Milliseconds 500 }
+function Show-Logs {
     Get-ChildItem "$env:TEMP\Setup Log*" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 30
     if (Test-Path "$data\errors.log") { Get-Content "$data\errors.log" }
+}
+function Check([string] $what, [scriptblock] $test) {
+    for ($i = 0; $i -lt 40; $i++) { if (& $test) { "ok      $what"; return }; Start-Sleep -Milliseconds 500 }
+    Show-Logs
     throw "FAILED  $what"
 }
-function Install { $p = Start-Process $Setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG' -PassThru -Wait; if ($p.ExitCode) { throw "The installer ended with code $($p.ExitCode)." } }
+function Install { $p = Start-Process $Setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG' -PassThru -Wait; if ($p.ExitCode) { Show-Logs; throw "The installer ended with code $($p.ExitCode)." } }
 function Running { @(Get-Process CloudHubDesktop -ErrorAction SilentlyContinue) }
 
 Install

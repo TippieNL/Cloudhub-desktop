@@ -340,17 +340,23 @@ public sealed partial class MainWindow : Window
         else Exit();
     }
 
+    /// <summary>Stop for real. Whatever goes wrong on the way, the app must not stay behind unseen.</summary>
     public async void Exit()
     {
         if (_exiting) return;
         _exiting = true;
-        _placement.Save();
-        Viewer.Close();
-        AppWindow.Hide();
-        _tray.Dispose();
-        // Writes down how far every transfer is, so that it continues next time.
-        await _transfers.ShutdownAsync();
-        Shell.Dispose();
+        Program.EndWithin(TimeSpan.FromSeconds(10));
+        try
+        {
+            _placement.Save();
+            Viewer.Close();
+            AppWindow.Hide();
+            _tray.Dispose();
+            // Writes down how far every transfer is, so that it continues next time.
+            await _transfers.ShutdownAsync();
+            Shell.Dispose();
+        }
+        catch (Exception e) { App.Report(e); }
         Application.Current.Exit();
     }
 }

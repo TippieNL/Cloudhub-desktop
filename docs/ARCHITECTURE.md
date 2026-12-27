@@ -31,6 +31,9 @@ src/CloudHub.Core       net10.0, no UI and no Windows API: runs and is tested on
   ViewModels/           everything a page shows and does, without knowing how it looks
 src/CloudHub.Desktop    WinUI 3: windows, pages, controls, and the Windows side of the abstractions
 tests/CloudHub.Core.Tests   unit tests with a server in memory; live tests against a disposable CloudHub
+tests/CloudHub.Desktop.UiTests   works the real app with mouse and keyboard, against the same disposable server
+tests/server            makes that server from a checkout of CloudHub 2
+build, installer        the installer and the portable version
 ```
 
 The split is what makes the logic testable: no page contains a request, a rule or a file operation,
@@ -72,7 +75,8 @@ replace the renewed one. (Found by a test that failed one time in four.)
 
 **Secrets.** Password (only with "stay signed in") and session cookie are in the Windows Credential
 Manager. Share links made by an editor are kept encrypted with DPAPI, since a link is a key.
-The settings file holds neither, and there is no log file that could.
+The settings file holds neither. `errors.log` holds faults in the app itself, for a bug report; messages
+and addresses in them never contain a password, cookie or token.
 
 **TLS.** Windows validates certificates; there is no switch to ignore errors and no pinning. A private
 certificate authority is trusted by installing it in Windows, and the error message says so.
@@ -105,4 +109,5 @@ made as if it may be refused, and a refusal is shown.
 | Minimum | Windows 10 version 1809 (build 17763), x64. Mica needs Windows 11; Windows 10 gets acrylic |
 | Media | Windows' own `MediaPlayer` on a ranged stream; PDF with `Windows.Data.Pdf` |
 | Notifications | Classic toast API with a registered app id. The Windows App SDK variant reports "unsupported" in elevated processes |
+| Dragging to Explorer | OLE virtual files: Explorer pulls the contents while it copies, so nothing is downloaded before the drop. Files only; a folder is saved with Download |
 | Tray, taskbar, startup | `Shell_NotifyIcon`, `ITaskbarList3`, the `Run` key of the current user |

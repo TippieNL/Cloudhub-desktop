@@ -151,6 +151,14 @@ public static class Program
         ThreadPool.RegisterWaitForSingleObject(_quit, (_, _) => quit(), null, Timeout.Infinite, executeOnlyOnce: true);
     }
 
+    /// <summary>For when the app is asked to stop but something inside it keeps it alive.</summary>
+    internal static void EndWithin(TimeSpan time) => new Thread(() =>
+    {
+        Thread.Sleep(time);
+        App.Report(new TimeoutException("The app did not stop by itself."));
+        Environment.Exit(0);
+    }) { IsBackground = true }.Start();
+
     private static bool Quit()
     {
         if (!Mutex.TryOpenExisting(Key, out var running)) return true;
