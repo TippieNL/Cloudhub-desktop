@@ -136,6 +136,8 @@ public sealed partial class ImagePane : UserControl, IPane
         // A small picture is not blown up.
         var zoom = Math.Min(Actual, Math.Min(Scroller.ActualWidth / Sheet.Width, Scroller.ActualHeight / Sheet.Height));
         Scroller.ChangeView(0, 0, (float)zoom, true);
+        // The next picture of the same size changes nothing in the scroller, which then doesn't say so either.
+        ZoomText.Text = $"{zoom / Actual:P0}";
     }
 
     /// <summary>Zoom, while what is under the given point stays there.</summary>

@@ -118,7 +118,19 @@ internal sealed class DialogService : IDialogs, IAdminDialogs, IConflictPrompt
         view.ViewModel.Leave();
     }
 
-    public async Task<ConflictAnswer?> AskAsync(ConflictQuestion question)
+    public Task<ConflictAnswer?> AskAsync(ConflictQuestion question)
+    {
+        // The upload that asks runs in the background, and there Windows ends the app over the first control that is made.
+        var answer = new TaskCompletionSource<ConflictAnswer?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!App.Window.DispatcherQueue.TryEnqueue(async () =>
+            {
+                try { answer.SetResult(await AskConflictAsync(question)); }
+                catch (Exception e) { answer.SetException(e); }
+            })) answer.SetResult(null);
+        return answer.Task;
+    }
+
+    private async Task<ConflictAnswer?> AskConflictAsync(ConflictQuestion question)
     {
         var view = new ConflictView(question);
         var dialog = new ContentDialog { Title = "This file is already there", Content = view, PrimaryButtonText = "Continue", CloseButtonText = "Stop the upload", DefaultButton = ContentDialogButton.Primary };

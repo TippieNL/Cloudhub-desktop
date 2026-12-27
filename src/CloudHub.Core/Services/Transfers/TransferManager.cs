@@ -12,7 +12,7 @@ namespace CloudHub.Core.Services.Transfers;
 public sealed record ConflictQuestion(string Name, string Folder, long LocalSize, DateTimeOffset LocalModified, FileEntry Existing, int Remaining, bool CanReplace);
 public sealed record ConflictAnswer(ConflictChoice Choice, bool ForAll);
 
-/// <summary>Asks what to do about a file that exists already.</summary>
+/// <summary>Asks what to do about a file that exists already. Called from any thread, not only that of the window.</summary>
 public interface IConflictPrompt
 {
     /// <returns>Null to stop the whole upload.</returns>

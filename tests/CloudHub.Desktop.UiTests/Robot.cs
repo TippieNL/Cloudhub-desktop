@@ -186,20 +186,29 @@ public sealed class Robot(string shots)
     }
 
     /// <summary>
-    /// A new Windows 11 covers everything with questions about privacy, and the build machine never answers them. Only
-    /// for such a machine, which is thrown away afterwards.
+    /// A desktop like that of any PC. On a build machine Explorer runs as administrator, and Windows lets nothing be
+    /// dragged to it from ordinary programs; and a new Windows 11 covers everything with questions about privacy that
+    /// nobody answers. Only for such a machine, which is thrown away afterwards.
     /// </summary>
-    public static void EndWelcome()
+    public static void OrdinaryDesktop()
     {
-        var cover = new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_OOBEProxy");
-        for (var i = 0; i < 10 && AutomationElement.RootElement.FindFirst(TreeScope.Children, cover) is not null; i++)
-        {
-            foreach (var process in Process.GetProcesses().Where(p => p.ProcessName is "WWAHost" or "CloudExperienceHost" || p.ProcessName.Contains("OOBE", StringComparison.OrdinalIgnoreCase)))
-                try { Console.WriteLine($"  ends {process.ProcessName}"); process.Kill(); } catch (Exception e) when (e is Win32Exception or InvalidOperationException) { Console.WriteLine($"  {e.Message}"); }
-            Thread.Sleep(1500);
-        }
+        if (!Environment.IsPrivilegedProcess) return;
+        using (var questions = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Policies\Microsoft\Windows\OOBE")) questions.SetValue("DisablePrivacyExperience", 1);
+        // Or Windows starts Explorer again by itself, as administrator.
+        using (var shell = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon")) shell.SetValue("AutoRestartShell", 0);
+        foreach (var process in Process.GetProcesses().Where(p => p.ProcessName is "explorer" or "WWAHost"))
+            try { process.Kill(); process.WaitForExit(5000); } catch (Exception e) when (e is Win32Exception or InvalidOperationException) { Console.WriteLine($"  {process.ProcessName}: {e.Message}"); }
+        Thread.Sleep(1000);
+        using var explorer = OrdinaryRights.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"));
+        Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_TrayWnd")), "the taskbar", 40);
+        Thread.Sleep(4000);
+        // The Start menu may have opened, and would take what is typed.
+        Send((ushort)Keys.Escape, '\0', 0);
+        Send((ushort)Keys.Escape, '\0', 2);
+        Thread.Sleep(500);
         foreach (var w in AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>())
-            Console.WriteLine($"  window “{w.Current.Name}” {w.Current.ClassName} of {Process.GetProcessById(w.Current.ProcessId).ProcessName}");
+            try { Console.WriteLine($"  window “{w.Current.Name}” {w.Current.ClassName} of {Process.GetProcessById(w.Current.ProcessId).ProcessName}, rights {OrdinaryRights.LevelOf(w.Current.ProcessId)}"); }
+            catch (Exception e) when (e is Win32Exception or ArgumentException or ElementNotAvailableException) { Console.WriteLine($"  a window: {e.Message}"); }
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct Input { public uint Kind; public InputUnion Data; }

@@ -25,7 +25,7 @@ Directory.CreateDirectory(data);
 new SettingsService(new AppPaths(data, Path.Combine(data, "cache"))).Update(s => s with { DownloadFolder = downloads, CloseToTray = false, Theme = ThemeChoice.Light });
 Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
 
-if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); EndWelcome(); }
+if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); OrdinaryDesktop(); }
 
 var robot = new Robot(shots);
 Process app = null!;
@@ -57,6 +57,8 @@ void Step(string name, Action test, bool essential = false)
     if (hopeless) return;
     var watch = Stopwatch.StartNew();
     string? problem = null;
+    // One crash is one failure, and not one for every step after it.
+    if (app is { HasExited: true } && !name.StartsWith("After a restart")) try { Start(); robot.Find("AccountButton", 30); } catch (ExpectationException e) { Console.WriteLine($"    It didn't start again: {e.Message}"); }
     try { test(); }
     catch (Exception e)
     {
@@ -65,7 +67,13 @@ void Step(string name, Action test, bool essential = false)
         // Back to a state the next step can start from.
         try { if (!app.HasExited) for (var i = 0; i < 3; i++) robot.Key(Keys.Escape); } catch { }
     }
-    if (app is { HasExited: true } && problem is null && name is not "It closes") problem = $"The app ended by itself, with code {app.ExitCode}.";
+    if (app is { HasExited: true } && name is not "It closes")
+    {
+        problem = $"The app ended by itself, with code {app.ExitCode:X8}. {problem}";
+        Thread.Sleep(3000);
+        using var log = new EventLog("Application");
+        foreach (var entry in log.Entries.Cast<EventLogEntry>().Where(e => e.TimeGenerated > DateTime.Now.AddMinutes(-2) && (e.Source is ".NET Runtime" or "Application Error")).TakeLast(3)) Console.WriteLine($"    {entry.Source}: {entry.Message}");
+    }
     hopeless = essential && problem is not null;
     results.Add((name, problem, watch.Elapsed.TotalSeconds));
     Console.WriteLine($"{(problem is null ? "ok    " : "FAILED")} {watch.Elapsed.TotalSeconds,5:0.0} s  {name}{(problem is null ? "" : $"\n    {problem}")}");
