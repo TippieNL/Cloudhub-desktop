@@ -43,7 +43,8 @@ function Find-Program([string[]] $names, [string[]] $places) {
 }
 
 function Start-Kept([string] $file, [string[]] $arguments, [string] $log, [string] $in = $Folder) {
-    $p = Start-Process -FilePath $file -ArgumentList $arguments -WorkingDirectory $in -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err" -PassThru
+    $window = if ($IsWindows) { @{ WindowStyle = 'Hidden' } } else { @{} }
+    $p = Start-Process -FilePath $file -ArgumentList $arguments -WorkingDirectory $in -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err" -PassThru @window
     "$($p.Id) $($p.ProcessName)" | Add-Content $pids
     $p
 }

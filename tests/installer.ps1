@@ -49,6 +49,7 @@ Check 'an update stops the app and starts it again' { (Running).Count -eq 1 -and
 $p = Start-Process $exe '--quit' -PassThru -Wait
 Check 'it stops when asked' { $p.ExitCode -eq 0 -and -not (Running) }
 
+if (-not (Test-Path $run)) { New-Item $run | Out-Null }
 Set-ItemProperty $run 'CloudHub Desktop' "`"$exe`" --background"
 cmdkey /generic:"CloudHub Desktop/test/password" /user:test /pass:test | Out-Null
 Set-Content "$data\kept.txt" 'kept'

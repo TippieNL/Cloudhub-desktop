@@ -90,7 +90,10 @@ Step("A wrong password is explained", () =>
 Step("Signing in shows the home page", () =>
 {
     SignIn(url, "admin", "smoke-test-pass-123");
-    robot.Find("Browse all files", 30);
+    robot.Find("AccountButton", 30);
+    Page("Home");
+    robot.Find("Browse all files");
+    Thread.Sleep(800);
     robot.Shot("Home");
 }, essential: true);
 Step("The file browser lists the files", () =>
@@ -386,7 +389,7 @@ Step("Two-step verification is turned on with a code from a text message", () =>
     robot.Press(Wait(() => Popup("Add or manage servers…"), "the menu"));
     robot.Shot("Servers");
     SignIn(codeUrl, "editor2", "editor2-test-pass-123");
-    robot.Find("Browse all files", 30);
+    robot.Find("AccountButton", 30);
     if (robot.Try("Users", robot.Find("Navigation")) is not null) throw new ExpectationException("An editor sees the page of the administrator.");
     Page("Account");
     robot.Press("EnableTwoFactor");
@@ -417,7 +420,7 @@ Step("Signing in then takes such a code", () =>
     robot.Shot("Code");
     robot.Fill("CodeBox", LastCode());
     robot.Press("VerifyButton");
-    robot.Find("Browse all files", 30);
+    robot.Find("AccountButton", 30);
 });
 Step("It closes", Stop);
 

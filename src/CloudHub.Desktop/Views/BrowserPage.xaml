@@ -209,7 +209,7 @@
                 <Grid>
                     <StackPanel x:Name="OneSelected" Spacing="12" Visibility="{x:Bind ViewModel.HasOne, Mode=OneWay}">
                         <Grid Height="148" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8">
-                            <c:FileIcon Kind="{x:Bind ViewModel.Single.Entry.Kind, Mode=OneWay, FallbackValue=Other}" Thumbnail="{x:Bind ViewModel.Single.Thumbnail, Mode=OneWay, FallbackValue={x:Null}}" Size="64" />
+                            <c:FileIcon Kind="{x:Bind ViewModel.Single.Entry.Kind, Mode=OneWay}" Thumbnail="{x:Bind ViewModel.Single.Thumbnail, Mode=OneWay, FallbackValue={x:Null}}" Size="64" />
                         </Grid>
                         <TextBlock x:Name="DetailName" Text="{x:Bind ViewModel.Single.Name, Mode=OneWay, FallbackValue=''}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                         <Grid ColumnSpacing="12" RowSpacing="6">

@@ -19,7 +19,7 @@ public sealed partial class FileIcon : UserControl
     public static readonly DependencyProperty SizeProperty = DependencyProperty.Register(nameof(Size), typeof(double), typeof(FileIcon), new PropertyMetadata(20.0, (d, _) => ((FileIcon)d).Update()));
 
     public FileKind Kind { get => (FileKind)GetValue(KindProperty); set => SetValue(KindProperty, value); }
-    /// <summary>The path of a picture on this PC.</summary>
+    /// <summary>The path of a picture on this PC. Windows makes an empty text of null.</summary>
     public string? Thumbnail { get => (string?)GetValue(ThumbnailProperty); set => SetValue(ThumbnailProperty, value); }
     /// <summary>The size of the icon. A thumbnail fills the control.</summary>
     public double Size { get => (double)GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
@@ -36,7 +36,7 @@ public sealed partial class FileIcon : UserControl
         Update();
         Frame.Visibility = PlayMark.Visibility = Visibility.Collapsed;
         Icon.Visibility = Visibility.Visible;
-        Picture.ImageSource = Thumbnail is { } path ? new BitmapImage(new Uri(path)) { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = Size > 30 ? 200 : 40 } : null;
+        Picture.ImageSource = Thumbnail is { Length: > 0 } path ? new BitmapImage(new Uri(path)) { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = Size > 30 ? 200 : 40 } : null;
     }
 
     private void OnImageOpened(object sender, RoutedEventArgs e)

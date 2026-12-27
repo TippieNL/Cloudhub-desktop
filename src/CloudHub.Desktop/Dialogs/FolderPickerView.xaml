@@ -20,7 +20,7 @@
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="models:FileEntry">
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <c:FileIcon Kind="Folder" Width="24" Height="24" />
+                        <c:FileIcon Kind="{x:Bind Kind}" Width="24" Height="24" />
                         <TextBlock Text="{x:Bind Name}" VerticalAlignment="Center" />
                     </StackPanel>
                 </DataTemplate>
