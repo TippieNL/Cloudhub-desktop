@@ -120,13 +120,14 @@ public sealed partial class MainWindow : Window
 
     private void OnStateChanged()
     {
-        AppTitleBar.IsPaneToggleButtonVisible = Shell.IsReady;
         // Elsewhere the files and the viewer have an arrow of their own, and the other pages are in the sidebar.
         AppTitleBar.IsBackButtonVisible = AppTitleBar.IsBackButtonEnabled = Shell.IsSignIn && Shell.CanReturn;
         if (!Shell.IsReady) Viewer.Close();
+        ShowPaneButton();
         if (Shell.IsSignIn) SignIn.FocusFirst();
     }
 
+    private void ShowPaneButton() => AppTitleBar.IsPaneToggleButtonVisible = Shell.IsReady && !Viewer.IsOpen;
     private void OnPaneToggle(TitleBar sender, object args) => Navigation.IsPaneOpen = !Navigation.IsPaneOpen;
 
     private void KeepPane()
@@ -149,6 +150,8 @@ public sealed partial class MainWindow : Window
         Navigation.SelectedItem = page == PageKey.Settings ? Navigation.SettingsItem
             : Navigation.MenuItems.Concat(Navigation.FooterMenuItems).OfType<NavigationViewItem>().First(i => (string)i.Tag == page.ToString());
         _choosing = false;
+        // How many files there are says nothing about any other page.
+        FolderStatus.Visibility = page == PageKey.Files ? Visibility.Visible : Visibility.Collapsed;
         if (changed)
         {
             Pages.Navigate(PageTypes[page], null, new EntranceNavigationTransitionInfo());
@@ -162,11 +165,16 @@ public sealed partial class MainWindow : Window
         _ = Shell.Browser.GoAsync(path, select);
     }
 
-    public void ShowViewer(IReadOnlyList<FileEntry> files, FileEntry current) => Viewer.Open(files, current);
+    public void ShowViewer(IReadOnlyList<FileEntry> files, FileEntry current)
+    {
+        Viewer.Open(files, current);
+        ShowPaneButton();
+    }
 
     private void OnViewerClosed()
     {
         SetFullScreen(false);
+        ShowPaneButton();
         if (Pages.Content is BrowserPage browser) browser.FocusList();
     }
 

@@ -80,6 +80,9 @@ dotnet run --project tests/CloudHub.Desktop.UiTests -c Release -- artifacts/app/
 It starts the real app, works it with mouse and keyboard, and saves a picture of every step. Keep
 your hands off the PC while it runs.
 
+GitHub Actions runs it on Windows Server 2025 and on Windows 11. The first has no WebP or AVIF
+decoder, so there the thumbnails stay icons and the app explains what is missing; the second has them.
+
 ### Installer test
 
 `tests/installer.ps1` installs, updates and removes the app. It uses the real user profile, so it only

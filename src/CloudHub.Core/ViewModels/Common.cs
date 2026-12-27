@@ -195,7 +195,8 @@ public sealed class FileActions(
     {
         if (entries.Count == 0) return;
         if (entries.Count > ZipLimit) { notices.Show($"The server puts at most {ZipLimit} items in one ZIP. Select fewer, or a folder that holds them.", NoticeKind.Warning); return; }
-        var name = (entries.Count == 1 ? Path.GetFileNameWithoutExtension(entries[0].Name) : VirtualPath.NameOf(entries[0].ParentPath)) is { Length: > 0 } n ? n : "CloudHub";
+        // A folder has no extension: "v1.2" is its whole name.
+        var name = (entries is [var only] ? only.IsDirectory ? only.Name : Path.GetFileNameWithoutExtension(only.Name) : VirtualPath.NameOf(entries[0].ParentPath)) is { Length: > 0 } n ? n : "CloudHub";
         if (await pickers.PickSaveAsync(LocalNames.Safe(name) + ".zip") is not { } path) return;
         await TryAsync(() => { transfers.DownloadZip(entries, path); return Task.CompletedTask; });
     }

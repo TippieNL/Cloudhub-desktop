@@ -91,6 +91,19 @@ public class ViewModelTests
         return p;
     }
 
+    [Theory]
+    [InlineData("v1.2", "v1.2.zip")]
+    [InlineData("notes.txt", "notes.zip")]
+    public async Task A_ZIP_is_named_after_what_is_in_it(string name, string expected)
+    {
+        using var p = await New("/v1.2/readme.txt", "/notes.txt").EnterAsync();
+        await p.Shows("v1.2", "notes.txt");
+        p.Picks = p.Rig.Folder;
+        p.Select(name);
+        await p.Browser.DownloadZipCommand.ExecuteAsync(null);
+        await Rig.Until(() => File.Exists(Path.Combine(p.Rig.Folder, expected)), expected);
+    }
+
     [Fact]
     public async Task Navigation_goes_forth_and_back_and_marks_where_it_came_from()
     {

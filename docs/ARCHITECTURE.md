@@ -110,4 +110,5 @@ made as if it may be refused, and a refusal is shown.
 | Media | Windows' own `MediaPlayer` on a ranged stream; PDF with `Windows.Data.Pdf` |
 | Notifications | Classic toast API with a registered app id. The Windows App SDK variant reports "unsupported" in elevated processes |
 | Dragging to Explorer | OLE virtual files: Explorer pulls the contents while it copies, so nothing is downloaded before the drop. Files only; a folder is saved with Download |
+| The mouse while dragging out | WinUI has mouse input sent as pointer messages, which the drag and drop of Windows does not listen to: the drag would never end. For its duration `DragOut` tells the window that has captured the mouse where the mouse is |
 | Tray, taskbar, startup | `Shell_NotifyIcon`, `ITaskbarList3`, the `Run` key of the current user |

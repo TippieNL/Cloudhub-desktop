@@ -93,7 +93,7 @@
                 <TextBlock Text="{x:Bind Shell.ServerName, Mode=OneWay}" Style="{StaticResource Quiet}" />
                 <FontIcon Glyph="{x:Bind ui:Ui.LockGlyph(Shell.IsSecure), Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" ToolTipService.ToolTip="{x:Bind ui:Ui.LockText(Shell.IsSecure), Mode=OneWay}" />
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="12,0">
+            <StackPanel x:Name="FolderStatus" Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="12,0">
                 <TextBlock x:Name="CountsText" Text="{x:Bind Shell.Browser.Counts, Mode=OneWay}" Style="{StaticResource Quiet}" />
                 <TextBlock x:Name="SelectionText" Text="{x:Bind Shell.Browser.SelectionText, Mode=OneWay}" Style="{StaticResource Quiet}" />
             </StackPanel>
