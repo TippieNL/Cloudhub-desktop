@@ -42,7 +42,17 @@ public sealed class Robot(string shots)
     public AutomationElement Reveal(string id)
     {
         var e = Wait(() => Window.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id)), $"“{id}” anywhere on the page");
-        if (e.Current.IsOffscreen) { e.SetFocus(); Until(() => !e.Current.IsOffscreen, $"“{id}” to scroll into sight"); }
+        bool InSight() { var (it, all) = (e.Current.BoundingRectangle, Window.Current.BoundingRectangle); return !e.Current.IsOffscreen && it.Top > all.Top + 60 && it.Bottom < all.Bottom - 60; }
+        if (InSight()) return e;
+        // As somebody without a mouse gets there, and otherwise with the wheel.
+        for (var i = 0; i < 40 && AutomationElement.FocusedElement.Current.AutomationId != id; i++) Key(Keys.Tab);
+        Thread.Sleep(500);
+        if (InSight()) return e;
+        Console.WriteLine($"    the Tab key doesn't bring “{id}” into sight");
+        var window = Window.Current.BoundingRectangle;
+        MoveTo(new(window.X + window.Width * 0.6, window.Y + window.Height * 0.5));
+        for (var i = 0; i < 30 && !InSight(); i++) { Wheel(i < 15 ? -2 : 2); Thread.Sleep(400); }
+        if (!InSight()) throw new ExpectationException($"“{id}” doesn't scroll into sight.");
         return e;
     }
 
@@ -115,7 +125,7 @@ public sealed class Robot(string shots)
         Button(false); Thread.Sleep(300);
     }
 
-    public enum Keys : ushort { Back = 8, Enter = 13, Shift = 16, Control = 17, Alt = 18, Escape = 27, Space = 32, End = 35, Home = 36, Left = 37, Up = 38, Right = 39, Down = 40, Delete = 46, A = 65, C = 67, F = 70, N = 78, R = 82, U = 85, V = 86, X = 88, F2 = 113, F11 = 122 }
+    public enum Keys : ushort { Back = 8, Tab = 9, Enter = 13, Shift = 16, Control = 17, Alt = 18, Escape = 27, Space = 32, End = 35, Home = 36, Left = 37, Up = 38, Right = 39, Down = 40, Delete = 46, A = 65, C = 67, F = 70, N = 78, R = 82, U = 85, V = 86, X = 88, F2 = 113, F11 = 122 }
 
     public void Key(Keys key, bool control = false, bool shift = false, bool alt = false)
     {
@@ -209,6 +219,51 @@ public sealed class Robot(string shots)
         }
     }
 
+    /// <summary>The Windows 11 build machine keeps opening a terminal that asks to install Linux, on top of the app. Minimized, whenever it does.</summary>
+    public static void KeepTerminalsAway()
+    {
+        var told = false;
+        new Thread(() =>
+        {
+            while (true)
+            {
+                Thread.Sleep(150);
+                var front = GetForegroundWindow();
+                var name = new char[64];
+                if (new string(name, 0, GetClassName(front, name, name.Length)) is not ("CASCADIA_HOSTING_WINDOW_CLASS" or "ConsoleWindowClass")) continue;
+                ShowWindow(front, 6);
+                if (told) continue;
+                told = true;
+                Console.WriteLine("    A terminal came up, and was minimized. What runs in it, and who started it:");
+                Console.WriteLine(Ask("$all = Get-CimInstance Win32_Process; foreach ($p in $all | Where-Object Name -match '^wsl') { while ($p) { \"      $($p.ProcessId) $($p.Name) $($p.CommandLine)\"; $p = $all | Where-Object ProcessId -eq $p.ParentProcessId | Select-Object -First 1 } }"));
+            }
+        }) { IsBackground = true }.Start();
+    }
+
+    private static string Ask(string script)
+    {
+        using var shell = Process.Start(new ProcessStartInfo("powershell.exe", ["-NoProfile", "-Command", script]) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+        return shell.StandardOutput.ReadToEnd().TrimEnd();
+    }
+
+    /// <summary>The button of the app that is in front, on the taskbar.</summary>
+    public static System.Windows.Rect TaskbarButton()
+    {
+        var bar = AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_TrayWnd"));
+        return Wait(() => bar.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>()
+            .LastOrDefault(b => b.Current.Name.Contains("CloudHub Desktop")), "the button on the taskbar").Current.BoundingRectangle;
+    }
+
+    public static System.Drawing.Color[] Colours(System.Windows.Rect area)
+    {
+        using var picture = new System.Drawing.Bitmap((int)area.Width, (int)area.Height);
+        using (var g = System.Drawing.Graphics.FromImage(picture)) g.CopyFromScreen((int)area.X, (int)area.Y, 0, 0, picture.Size);
+        return [.. from y in Enumerable.Range(0, picture.Height) from x in Enumerable.Range(0, picture.Width) select picture.GetPixel(x, y)];
+    }
+
+    public static int Different(System.Drawing.Color[] one, System.Drawing.Color[] other) =>
+        one.Zip(other).Count(p => Math.Abs(p.First.R - p.Second.R) + Math.Abs(p.First.G - p.Second.G) + Math.Abs(p.First.B - p.Second.B) > 60);
+
     /// <summary>In front of everything, so that it gets what is typed. The Start menu for one gives way only to Escape.</summary>
     public void BringToFront()
     {
@@ -231,6 +286,7 @@ public sealed class Robot(string shots)
     [DllImport("user32")] private static extern int GetSystemMetrics(int index);
     [DllImport("user32")] public static extern bool SetForegroundWindow(nint window);
     [DllImport("user32")] private static extern nint GetForegroundWindow();
+    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint window, [Out] char[] name, int size);
     [DllImport("user32")] public static extern bool ShowWindow(nint window, int how);
     [DllImport("user32")] public static extern bool MoveWindow(nint window, int x, int y, int width, int height, bool repaint);
     [DllImport("user32")] public static extern bool IsWindowVisible(nint window);

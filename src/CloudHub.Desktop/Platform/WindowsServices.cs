@@ -164,7 +164,7 @@ internal sealed class TaskbarProgress
             Marshal.Release(pointer);
             _taskbar.HrInit();
         }
-        catch (Exception e) when (e is COMException or InvalidCastException) { _taskbar = null; /* no taskbar, as in kiosk mode */ }
+        catch (Exception e) when (e is COMException or InvalidCastException) { _taskbar = null; App.Report(e); /* no taskbar, as in kiosk mode */ }
         summary.PropertyChanged += (_, _) => Show(summary);
     }
 

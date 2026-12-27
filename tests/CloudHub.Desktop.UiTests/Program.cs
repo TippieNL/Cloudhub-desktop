@@ -27,7 +27,7 @@ Directory.CreateDirectory(data);
 new SettingsService(new AppPaths(data, Path.Combine(data, "cache"))).Update(s => s with { DownloadFolder = downloads, CloseToTray = false, Theme = ThemeChoice.Light });
 Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
 
-if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); EndWelcome(); }
+if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); EndWelcome(); KeepTerminalsAway(); }
 
 var robot = new Robot(shots);
 Process app = null!;
@@ -120,6 +120,38 @@ void BesideExplorer(string folder, Action<AutomationElement> test)
         robot.BringToFront();
     }
 }
+// Explorer has the rights of an administrator on a build machine, and Windows lets a program with less neither drag
+// something to it nor show progress on its taskbar. For those, this one time, a second app with the same rights.
+void WithTheRightsOfExplorer(Action test)
+{
+    if (!Environment.IsPrivilegedProcess) { test(); return; }
+    var (first, window) = (app, robot.Window);
+    ShowWindow(window.Current.NativeWindowHandle, 6);
+    var other = Directory.CreateDirectory(Path.Combine(work, "data of the second")).FullName;
+    new SettingsService(new AppPaths(other, Path.Combine(other, "cache"))).Update(s => s with { CloseToTray = false, Theme = ThemeChoice.Light });
+    Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", other);
+    asAdministrator = true;
+    try
+    {
+        Start();
+        // Signed in already the second time.
+        if (Wait(() => robot.Try("AccountButton") ?? robot.Try("SignInButton"), "the app", 30).Current.AutomationId == "SignInButton") SignIn(url, "admin", "smoke-test-pass-123");
+        robot.Find("AccountButton", 30);
+        test();
+    }
+    finally
+    {
+        try { Stop(); }
+        finally
+        {
+            (app, robot.Window, asAdministrator) = (first, window, false);
+            Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
+            ShowWindow(window.Current.NativeWindowHandle, 9);
+            robot.BringToFront();
+        }
+    }
+}
+int PercentDone() => System.Text.RegularExpressions.Regex.Match(robot.TextOf("SummaryText"), @"(\d+)%") is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0;
 void Menu(string row, string item) { robot.Click(robot.Row(row)); robot.Click(robot.Row(row), right: true); robot.Press(Wait(() => Popup(item), "the menu")); }
 int Order(string one, string other) => robot.TryRow(one) is { } a && robot.TryRow(other) is { } b ? a.Current.BoundingRectangle.Y.CompareTo(b.Current.BoundingRectangle.Y) : 0;
 AutomationElement? FileDialog() => AutomationElement.RootElement.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.ClassNameProperty, "#32770"), new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id)));
@@ -349,27 +381,7 @@ Step("A file is dragged out to Explorer", () =>
         robot.Drag(Middle(robot.Row("Notes.md")), new(there.X + there.Width / 2, there.Y + there.Height * 0.7), () => robot.Screen("Dragging to Explorer"));
         Until(() => { try { return new FileInfo(Path.Combine(target, "Notes.md")) is { Exists: true, Length: 116 }; } catch (IOException) { return false; } }, "the whole file in the folder of Explorer", 20);
     });
-    if (!Environment.IsPrivilegedProcess) { Folder("Documents"); Out(); return; }
-    // Explorer has the rights of an administrator on a build machine, and Windows lets nothing be dragged to it from a
-    // program with less. So this one time a second app with the same rights does it.
-    var (first, window) = (app, robot.Window);
-    ShowWindow(window.Current.NativeWindowHandle, 6);
-    var other = Directory.CreateDirectory(Path.Combine(work, "data of the second")).FullName;
-    new SettingsService(new AppPaths(other, Path.Combine(other, "cache"))).Update(s => s with { CloseToTray = false, Theme = ThemeChoice.Light });
-    Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", other);
-    asAdministrator = true;
-    try { Start(); SignIn(url, "admin", "smoke-test-pass-123"); robot.Find("AccountButton", 30); Folder("Documents"); Out(); }
-    finally
-    {
-        try { Stop(); }
-        finally
-        {
-            (app, robot.Window, asAdministrator) = (first, window, false);
-            Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
-            ShowWindow(window.Current.NativeWindowHandle, 9);
-            robot.BringToFront();
-        }
-    }
+    WithTheRightsOfExplorer(() => { Folder("Documents"); Out(); });
 });
 Step("Deleting asks first, and the trash gives it back", () =>
 {
@@ -462,8 +474,7 @@ Step("A large upload pauses and goes on, and Windows tells when it is done", () 
     robot.Key(Keys.V, control: true);
     robot.Press("TransfersButton");
     robot.Row("Long film.bin");
-    // Far enough to see it on the taskbar too.
-    Until(() => System.Text.RegularExpressions.Regex.Match(robot.TextOf("SummaryText"), @"(\d+)%") is { Success: true } m && int.Parse(m.Groups[1].Value) >= 40, "40%", 90);
+    Until(() => PercentDone() >= 40, "40%", 90);
     robot.Screen("A transfer going on");
     robot.Press("PauseAll");
     Until(() => Said().Contains("Paused"), "the pause");
@@ -488,6 +499,30 @@ Step("A large upload pauses and goes on, and Windows tells when it is done", () 
     robot.Row("Long film.bin", 60);
     if (robot.TryRow("500 MB") is null) throw new ExpectationException("The file isn't complete.");
 });
+Step("The taskbar shows how far a transfer is", () => WithTheRightsOfExplorer(() =>
+{
+    var film = Path.Combine(local, "Taskbar film.bin");
+    using (var file = File.Create(film)) file.SetLength(500L << 20);
+    Folder("Documents");
+    PutOnClipboard(film);
+    var button = TaskbarButton();
+    var before = Colours(button);
+    robot.Key(Keys.V, control: true);
+    robot.Press("TransfersButton");
+    robot.Row("Taskbar film.bin");
+    Until(() => PercentDone() >= 50, "50%", 90);
+    var during = Colours(button);
+    robot.Screen("Progress on the taskbar");
+    robot.Press("PauseAll");
+    Until(() => Said().Contains("Paused"), "the pause");
+    robot.Press("Cancel");
+    Until(() => Said().Contains("Cancelled"), "the end of it");
+    Thread.Sleep(1500);
+    var after = Colours(button);
+    Console.WriteLine($"    pixels of the button that changed: {Different(before, during)} while it ran, {Different(before, after)} afterwards");
+    if (Different(before, during) < 30) throw new ExpectationException("The taskbar button looks as it did without a transfer.");
+    if (Different(before, after) > Different(before, during) / 2) throw new ExpectationException("The taskbar button keeps showing progress.");
+}));
 Step("A folder is downloaded as a ZIP", () =>
 {
     Page("Files");
@@ -717,8 +752,7 @@ Step("Somebody who may only look can't change anything", () =>
 Step("It closes", Stop);
 
 Console.WriteLine();
-var errors = Path.Combine(data, "errors.log");
-if (File.Exists(errors)) Console.WriteLine($"errors.log:\n{File.ReadAllText(errors)}");
+foreach (var errors in new[] { data, Path.Combine(work, "data of the second") }.Select(f => Path.Combine(f, "errors.log")).Where(File.Exists)) Console.WriteLine($"errors.log:\n{File.ReadAllText(errors)}");
 var failed = results.Count(r => r.Problem is not null);
 Console.WriteLine($"{results.Count - failed} of {results.Count} steps passed.");
 return failed == 0 ? 0 : 1;
