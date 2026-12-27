@@ -26,7 +26,8 @@ function Check([string] $what, [scriptblock] $test) {
     Show-Logs
     throw "FAILED  $what"
 }
-function Install { $p = Start-Process $Setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG' -PassThru -Wait; if ($p.ExitCode) { Show-Logs; throw "The installer ended with code $($p.ExitCode)." } }
+# Not with -Wait, which would also wait for the app that an update starts again.
+function Install { $p = Start-Process $Setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LOG' -PassThru; if (-not $p.WaitForExit(180000)) { Show-Logs; throw 'The installer did not end.' }; if ($p.ExitCode) { Show-Logs; throw "The installer ended with code $($p.ExitCode)." } }
 function Running { @(Get-Process CloudHubDesktop -ErrorAction SilentlyContinue) }
 
 Install

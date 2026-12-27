@@ -13,6 +13,11 @@ var (exe, url, codeUrl) = (Path.GetFullPath(args[0]), Variable("CLOUDHUB_TEST_UR
 // These tests delete and rename. They never touch anything but a server on this very PC.
 if (!new Uri(url).IsLoopback || !new Uri(codeUrl).IsLoopback) { Console.WriteLine("The test server has to run on this PC."); return 2; }
 
+using (var http = new HttpClient())
+    foreach (var server in new[] { url, codeUrl })
+        try { (await http.GetAsync($"{server}/?route=/api/auth/status")).EnsureSuccessStatusCode(); }
+        catch (HttpRequestException e) { Console.WriteLine($"The test server at {server} doesn't answer: {e.Message}"); return 2; }
+
 var work = Directory.CreateTempSubdirectory("cloudhub-ui-").FullName;
 var shots = Directory.CreateDirectory(args.Length > 1 ? args[1] : Path.Combine(work, "pictures")).FullName;
 var (data, downloads, local) = (Path.Combine(work, "data"), Directory.CreateDirectory(Path.Combine(work, "Downloads")).FullName, Directory.CreateDirectory(Path.Combine(work, "Local")).FullName);
@@ -41,10 +46,11 @@ void Stop()
     if (!app.WaitForExit(15000)) { app.Kill(); throw new ExpectationException("The app did not close."); }
 }
 
-void Step(string name, Action test)
+// Without a window or a sign-in, every step after it would fail for the same reason.
+var hopeless = false;
+void Step(string name, Action test, bool essential = false)
 {
-    // Without a window every step would fail for the same reason.
-    if (robot.Window is null && results.Count > 0) return;
+    if (hopeless) return;
     var watch = Stopwatch.StartNew();
     string? problem = null;
     try { test(); }
@@ -56,6 +62,7 @@ void Step(string name, Action test)
         try { if (!app.HasExited) for (var i = 0; i < 3; i++) robot.Key(Keys.Escape); } catch { }
     }
     if (app is { HasExited: true } && problem is null && name is not "It closes") problem = $"The app ended by itself, with code {app.ExitCode}.";
+    hopeless = essential && problem is not null;
     results.Add((name, problem, watch.Elapsed.TotalSeconds));
     Console.WriteLine($"{(problem is null ? "ok    " : "FAILED")} {watch.Elapsed.TotalSeconds,5:0.0} s  {name}{(problem is null ? "" : $"\n    {problem}")}");
 }
@@ -73,11 +80,11 @@ void Folder(string name) { Page("Files"); robot.Press(Wait(() => robot.Try("File
 string Said() => robot.AllText();
 void Dialog(string button) { robot.Press("PrimaryButton"); robot.Gone("PrimaryButton"); _ = button; }
 
-Step("It starts and asks for a server", () => { Start(); robot.Find("AddressBox"); robot.Shot("Sign in"); });
+Step("It starts and asks for a server", () => { Start(); robot.Find("AddressBox"); robot.Shot("Sign in"); }, essential: true);
 Step("A wrong password is explained", () =>
 {
     SignIn(url, "admin", "not-the-password");
-    Until(() => Said().Contains("password", StringComparison.OrdinalIgnoreCase) && robot.Try("ErrorBar") is not null, "an explanation");
+    Until(() => Said().Contains("Invalid username or password"), "an explanation");
     robot.Shot("Wrong password");
 });
 Step("Signing in shows the home page", () =>
@@ -85,7 +92,7 @@ Step("Signing in shows the home page", () =>
     SignIn(url, "admin", "smoke-test-pass-123");
     robot.Find("Browse all files", 30);
     robot.Shot("Home");
-});
+}, essential: true);
 Step("The file browser lists the files", () =>
 {
     Page("Files");
@@ -248,7 +255,7 @@ Step("A file is dragged out to Explorer, and one dragged in", () =>
     var hwnd = robot.Window.Current.NativeWindowHandle;
     MoveWindow(hwnd, 0, 0, 900, 900, true);
     using var explorer = Process.Start("explorer.exe", $"\"{outside}\"");
-    var other = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass"))), "Explorer", 30);
+    var other = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass")), "Explorer", 30);
     try
     {
         MoveWindow(other.Current.NativeWindowHandle, 900, 0, 900, 900, true);

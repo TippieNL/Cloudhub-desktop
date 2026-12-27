@@ -44,11 +44,16 @@ jobs:
         with: { dotnet-version: '10.0.x' }
       - name: Build
         run: dotnet publish src/CloudHub.Desktop -c Release -p:Platform=x64 -o artifacts/app
-      - name: Start a server that can be thrown away
+      - run: dotnet build tests/CloudHub.Desktop.UiTests -c Release
+      - name: Start a server that can be thrown away and work the app
         shell: pwsh
-        run: tests/server/start.ps1 -Source server-source
-      - name: Work the app
-        run: dotnet run --project tests/CloudHub.Desktop.UiTests -c Release -- artifacts/app/CloudHubDesktop.exe artifacts/pictures
+        # In one step: on Windows the server ends together with the step that started it.
+        run: |
+          tests/server/start.ps1 -Source server-source
+          dotnet run --no-build --project tests/CloudHub.Desktop.UiTests -c Release -- artifacts/app/CloudHubDesktop.exe artifacts/pictures
+          $failed = $LASTEXITCODE
+          if ($failed) { Get-Content "$env:TEMP/cloudhub-test-server/logs/web*.err" -Tail 15; tests/server/start.ps1 -Stop; exit $failed }
+          tests/server/start.ps1 -Stop
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: pictures, path: artifacts/pictures, retention-days: 7, if-no-files-found: ignore }

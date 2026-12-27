@@ -11,6 +11,7 @@
   <ItemGroup>
     <!-- WPF is only here for its UI Automation client. -->
     <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <ProjectReference Include="..\..\src\CloudHub.Core\CloudHub.Core.csproj" />
