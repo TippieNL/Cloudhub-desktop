@@ -59,14 +59,14 @@ Never point tests at the CloudHub you use: they create, rename and delete. This 
 separate one from a checkout, with its own database server, files and accounts:
 
 ```powershell
-pwsh tests/server/start.ps1 -Source ..\Cloudhub-2     # prints the variables to set
-pwsh tests/server/start.ps1 -Stop
+tests/server/start.ps1 -Source ..\Cloudhub-2     # in PowerShell 7; also sets the variables the tests look for
+tests/server/start.ps1 -Stop
 ```
 
 It copies the checkout to a temporary folder and leaves the checkout itself alone. The server listens
 on this PC only. The live and UI tests refuse any address that is not this PC.
 
-With the printed variables set, `dotnet test` includes the live tests: sign-in, two-step
+In the same window, `dotnet test` then includes the live tests: sign-in, two-step
 verification, uploads that are interrupted and resumed, downloads, versions, trash, shares,
 permissions and account management, against the real PHP code.
 

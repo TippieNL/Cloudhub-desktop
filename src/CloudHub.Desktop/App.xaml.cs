@@ -116,7 +116,6 @@ public partial class App : Application
 public static class Program
 {
     private static readonly string Key = "CloudHub-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(App.Paths.DataFolder.ToLowerInvariant())))[..16];
-    private static Mutex? _running;
     private static EventWaitHandle? _quit;
 
     [STAThread]
@@ -135,14 +134,12 @@ public static class Program
             Task.Run(async () => await first.RedirectActivationToAsync(activation)).Wait(TimeSpan.FromSeconds(10));
             return 0;
         }
-        _running = new Mutex(initiallyOwned: true, Key);
         Native.OleInitialize(0);
         Application.Start(p =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
             _ = new App();
         });
-        _running.Dispose();
         return 0;
     }
 
@@ -161,25 +158,27 @@ public static class Program
         Environment.Exit(0);
     }) { IsBackground = true }.Start();
 
+    /// <summary>Ask until it has gone: an app that is still starting doesn't listen yet, and its files stay in use until the very end.</summary>
     private static bool Quit()
     {
-        if (!Mutex.TryOpenExisting(Key, out var running)) return true;
-        using (running)
+        for (var tries = 0; tries < 150; tries++)
         {
+            if (!IsRunningElsewhere()) return true;
             if (EventWaitHandle.TryOpenExisting(Key + "-quit", out var quit)) using (quit) quit.Set();
-            // Given up when it ends, whichever way that is.
-            try { if (!running.WaitOne(TimeSpan.FromSeconds(30))) return false; }
-            catch (AbandonedMutexException) { }
-            running.ReleaseMutex();
+            Thread.Sleep(200);
         }
-        // Its files stay in use until the very end.
-        using var self = Process.GetCurrentProcess();
-        foreach (var other in Process.GetProcessesByName(self.ProcessName))
+        return false;
+    }
+
+    private static bool IsRunningElsewhere()
+    {
+        var found = false;
+        foreach (var other in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Environment.ProcessPath)))
             using (other)
-                try { if (other.Id != self.Id && other.MainModule?.FileName == Environment.ProcessPath && !other.WaitForExit(10000)) return false; }
-                // Of another person, or gone in the meantime.
+                try { found |= other.Id != Environment.ProcessId && other.MainModule?.FileName == Environment.ProcessPath; }
+                // Another person's, or gone in the meantime.
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
-        return true;
+        return found;
     }
 
     private static bool Forget()

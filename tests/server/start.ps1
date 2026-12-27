@@ -153,8 +153,9 @@ foreach ($p in 8900, 8901) {
 $variables = [ordered]@{ CLOUDHUB_TEST_URL = 'http://127.0.0.1:8900'; CLOUDHUB_TEST_2FA_URL = 'http://127.0.0.1:8901'; CLOUDHUB_TEST_SMS_LOG = (Join-Path $Folder 'server/logs/sms-outbox.log') }
 "CloudHub runs at http://127.0.0.1:8900, and with text messages at http://127.0.0.1:8901."
 'Accounts: ' + (($accounts.Keys | Sort-Object | ForEach-Object { "$_ / $($accounts[$_])" }) -join ', ')
-'For the live tests:'
+'Set for the live and UI tests, in this window:'
 foreach ($v in $variables.GetEnumerator()) {
     "  `$env:$($v.Key) = '$($v.Value)'"
+    Set-Item "Env:$($v.Key)" $v.Value
     if ($env:GITHUB_ENV) { "$($v.Key)=$($v.Value)" | Add-Content $env:GITHUB_ENV }
 }
