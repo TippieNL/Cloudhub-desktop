@@ -58,6 +58,8 @@ public sealed partial class FileRow(FileEntry entry, IPreviewService previews) :
     public string ModifiedText => Format.Date(Entry.Modified);
     public string TypeText => FileTypes.Describe(Entry);
     public string Location => Entry.ParentPath;
+    /// <summary>The folder it is in, where that isn't clear: among the results of a search.</summary>
+    public string Place { get; init; } = "";
     /// <summary>Read out by a screen reader.</summary>
     public override string ToString() => Entry.IsDirectory ? $"{Name}, folder" : $"{Name}, {TypeText}, {SizeText}";
 

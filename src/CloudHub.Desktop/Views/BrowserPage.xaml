@@ -63,11 +63,34 @@
                     </DataTemplate>
                 </BreadcrumbBar.ItemTemplate>
             </BreadcrumbBar>
-            <AutoSuggestBox x:Name="SearchBox" Grid.Column="5" PlaceholderText="Search in this folder (Ctrl+F)" QueryIcon="Find" Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" QuerySubmitted="OnSearchSubmitted" KeyDown="OnSearchKeyDown" AutomationProperties.Name="Search in this folder and below" />
+            <AutoSuggestBox x:Name="SearchBox" Grid.Column="5" PlaceholderText="Search in this folder (Ctrl+F)" QueryIcon="Find" Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" QuerySubmitted="OnSearchSubmitted" PreviewKeyDown="OnSearchKeyDown" AutomationProperties.Name="Search in this folder and below" />
         </Grid>
 
         <!-- What to do -->
-        <CommandBar x:Name="Toolbar" Grid.Row="1" Grid.ColumnSpan="2" DefaultLabelPosition="Right" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" OverflowButtonVisibility="Auto">
+        <CommandBar x:Name="Toolbar" Grid.Row="1" Grid.ColumnSpan="2" DefaultLabelPosition="Right" Background="Transparent" HorizontalAlignment="Left" OverflowButtonVisibility="Auto">
+            <CommandBar.Resources>
+                <ResourceDictionary>
+                    <!-- A view that is switched on is no call to action: quieter than the accent colour. High contrast keeps its own. -->
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Light">
+                            <StaticResource x:Key="AppBarToggleButtonBackgroundChecked" ResourceKey="SubtleFillColorSecondaryBrush" />
+                            <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPointerOver" ResourceKey="SubtleFillColorTertiaryBrush" />
+                            <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                            <StaticResource x:Key="AppBarToggleButtonForegroundChecked" ResourceKey="AccentTextFillColorPrimaryBrush" />
+                            <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPointerOver" ResourceKey="AccentTextFillColorPrimaryBrush" />
+                            <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPressed" ResourceKey="AccentTextFillColorTertiaryBrush" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Dark">
+                            <StaticResource x:Key="AppBarToggleButtonBackgroundChecked" ResourceKey="SubtleFillColorSecondaryBrush" />
+                            <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPointerOver" ResourceKey="SubtleFillColorTertiaryBrush" />
+                            <StaticResource x:Key="AppBarToggleButtonBackgroundCheckedPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+                            <StaticResource x:Key="AppBarToggleButtonForegroundChecked" ResourceKey="AccentTextFillColorPrimaryBrush" />
+                            <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPointerOver" ResourceKey="AccentTextFillColorPrimaryBrush" />
+                            <StaticResource x:Key="AppBarToggleButtonForegroundCheckedPressed" ResourceKey="AccentTextFillColorTertiaryBrush" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
+            </CommandBar.Resources>
             <AppBarButton x:Name="UploadButton" Label="Upload" IsEnabled="{x:Bind ViewModel.CanAdd, Mode=OneWay}" ToolTipService.ToolTip="Upload files or a folder (Ctrl+U)">
                 <AppBarButton.Icon><FontIcon Glyph="&#xE898;" /></AppBarButton.Icon>
                 <AppBarButton.Flyout>
@@ -101,7 +124,7 @@
         </CommandBar>
 
         <!-- The files -->
-        <Grid x:Name="Listing" Grid.Row="2" Background="Transparent" AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop" ContextRequested="OnContextRequested" Tapped="OnBackgroundTapped">
+        <Grid x:Name="Listing" Grid.Row="2" Background="Transparent" AllowDrop="True" DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop" ContextRequested="OnContextRequested" Tapped="OnBackgroundTapped" PreviewKeyDown="OnListKeyDown">
             <FlyoutBase.AttachedFlyout>
                 <MenuFlyout x:Name="FolderMenu">
                     <MenuFlyoutItem Text="Upload files…" Command="{x:Bind ViewModel.UploadFilesCommand}" KeyboardAcceleratorTextOverride="Ctrl+U"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE898;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
@@ -160,7 +183,10 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                <StackPanel>
+                                    <TextBlock Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                    <TextBlock Text="{x:Bind Place}" Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis" MaxLines="1" Visibility="{x:Bind ui:Ui.Has(Place)}" />
+                                </StackPanel>
                                 <FontIcon Grid.Column="1" Glyph="&#xE735;" FontSize="12" Foreground="{ThemeResource FolderBrush}" Visibility="{x:Bind IsFavorite, Mode=OneWay}" AutomationProperties.Name="Favorite" />
                             </Grid>
                             <TextBlock Grid.Column="2" Text="{x:Bind ModifiedText, Mode=OneWay}" Style="{StaticResource Cell}" />
@@ -192,7 +218,7 @@
                             </Grid.RowDefinitions>
                             <c:FileIcon Kind="{x:Bind Entry.Kind, Mode=OneWay}" Thumbnail="{x:Bind Thumbnail, Mode=OneWay}" Size="52" />
                             <FontIcon Glyph="&#xE735;" FontSize="14" Foreground="{ThemeResource FolderBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="{x:Bind IsFavorite, Mode=OneWay}" AutomationProperties.Name="Favorite" />
-                            <TextBlock Grid.Row="1" Text="{x:Bind Name, Mode=OneWay}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" ToolTipService.ToolTip="{x:Bind Name, Mode=OneWay}" />
+                            <TextBlock Grid.Row="1" Text="{x:Bind Name, Mode=OneWay}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" ToolTipService.ToolTip="{x:Bind Path}" />
                         </Grid>
                     </DataTemplate>
                 </GridView.ItemTemplate>

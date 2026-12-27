@@ -48,6 +48,8 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
         if (AppWindow.Presenter is OverlappedPresenter p) (p.PreferredMinimumWidth, p.PreferredMinimumHeight) = ((int)(480 * Scale), (int)(420 * Scale));
         _theme = Microsoft.UI.System.ThemeSettings.CreateForWindowId(AppWindow.Id);
+        // Lists keep presses to themselves.
+        Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressed), handledEventsToo: true);
         UseBackdrop();
         UseTheme();
         _placement = new WindowPlacementKeeper(AppWindow, _settings, Scale);
@@ -63,7 +65,6 @@ public sealed partial class MainWindow : Window
         _settings.Changed += _ => DispatcherQueue.TryEnqueue(OnSettingsChanged);
         Shell.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ShellViewModel.State)) OnStateChanged(); };
         Shell.Entered += () => { _visited.Clear(); Viewer.Close(); ShowPage(_settings.Current.ReopenLastFolder ? PageKey.Files : PageKey.Home, remember: false); };
-        Shell.Browser.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(BrowserViewModel.CanGoBack)) UpdateBack(); };
         Viewer.Closed += OnViewerClosed;
         _noticeTimer.Tick += (_, _) => { _noticeTimer.Stop(); Notice.IsOpen = false; };
         Navigation.PaneOpened += (_, _) => KeepPane();
@@ -120,9 +121,10 @@ public sealed partial class MainWindow : Window
     private void OnStateChanged()
     {
         AppTitleBar.IsPaneToggleButtonVisible = Shell.IsReady;
+        // Elsewhere the files and the viewer have an arrow of their own, and the other pages are in the sidebar.
+        AppTitleBar.IsBackButtonVisible = AppTitleBar.IsBackButtonEnabled = Shell.IsSignIn && Shell.CanReturn;
         if (!Shell.IsReady) Viewer.Close();
         if (Shell.IsSignIn) SignIn.FocusFirst();
-        UpdateBack();
     }
 
     private void OnPaneToggle(TitleBar sender, object args) => Navigation.IsPaneOpen = !Navigation.IsPaneOpen;
@@ -152,7 +154,6 @@ public sealed partial class MainWindow : Window
             Pages.Navigate(PageTypes[page], null, new EntranceNavigationTransitionInfo());
             Pages.BackStack.Clear();
         }
-        UpdateBack();
     }
 
     public void ShowFolder(string path, string? select)
@@ -161,16 +162,11 @@ public sealed partial class MainWindow : Window
         _ = Shell.Browser.GoAsync(path, select);
     }
 
-    public void ShowViewer(IReadOnlyList<FileEntry> files, FileEntry current)
-    {
-        Viewer.Open(files, current);
-        UpdateBack();
-    }
+    public void ShowViewer(IReadOnlyList<FileEntry> files, FileEntry current) => Viewer.Open(files, current);
 
     private void OnViewerClosed()
     {
         SetFullScreen(false);
-        UpdateBack();
         if (Pages.Content is BrowserPage browser) browser.FocusList();
     }
 
@@ -182,11 +178,6 @@ public sealed partial class MainWindow : Window
     }
 
     private bool CanGoBack => Shell.IsSignIn ? Shell.CanReturn : Viewer.IsOpen || (_page == PageKey.Files && Shell.Browser.CanGoBack) || _visited.Count > 0;
-    private void UpdateBack()
-    {
-        AppTitleBar.IsBackButtonVisible = Shell.IsReady || Shell.CanReturn;
-        AppTitleBar.IsBackButtonEnabled = CanGoBack;
-    }
 
     private void GoBack()
     {
@@ -195,7 +186,21 @@ public sealed partial class MainWindow : Window
         else if (Viewer.IsOpen) Viewer.Close();
         else if (_page == PageKey.Files && Shell.Browser.CanGoBack) Shell.Browser.BackCommand.Execute(null);
         else ShowPage(_visited.Pop(), remember: false);
-        UpdateBack();
+    }
+
+    private void GoForward()
+    {
+        if (InFiles && _page == PageKey.Files) Shell.Browser.ForwardCommand.Execute(null);
+    }
+
+    /// <summary>The two extra buttons many mice have.</summary>
+    private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var pressed = e.GetCurrentPoint(Root).Properties;
+        if (pressed.IsXButton1Pressed) GoBack();
+        else if (pressed.IsXButton2Pressed) GoForward();
+        else return;
+        e.Handled = true;
     }
 
     private void OnBackRequested(TitleBar sender, object args) => GoBack();
@@ -302,7 +307,7 @@ public sealed partial class MainWindow : Window
     private void OnForwardKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        if (InFiles && _page == PageKey.Files) Shell.Browser.ForwardCommand.Execute(null);
+        GoForward();
     }
     private void OnUpKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {

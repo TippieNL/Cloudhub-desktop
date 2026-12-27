@@ -6,6 +6,7 @@ using CloudHub.Core.Helpers;
 using CloudHub.Core.Models;
 using CloudHub.Core.Services;
 using CloudHub.Core.Services.Transfers;
+using Microsoft.UI.Dispatching;
 
 namespace CloudHub.Desktop.Platform;
 
@@ -34,12 +35,57 @@ internal static class DragOut
     /// </summary>
     public static bool CanLeave(IReadOnlyList<FileEntry> entries) => entries.Count > 0 && entries.All(e => !e.IsDirectory) && Native.GetAsyncKeyState(1) < 0;
 
-    public static async Task RunAsync(nint window, IReadOnlyList<FileEntry> entries)
+    public static async Task RunAsync(IReadOnlyList<FileEntry> entries)
     {
         Current = [.. entries.Select(e => e.Path)];
         var api = App.Get<IApiService>();
-        var parcel = await Task.Run(() => Wrap(new VirtualFiles(api, entries)));
-        Drag(window, parcel);
+        var window = Native.GetCurrentThreadId();
+        // EXPERIMENT
+        var file = Path.Combine(App.Paths.DataFolder, "dragmode.txt");
+        var mode = File.Exists(file) ? File.ReadAllText(file).Trim() : "thread";
+        var (parcel, thread) = await Task.Run(() => (Wrap(new VirtualFiles(api, entries)), OwnThread.Value));
+        if (mode.StartsWith("thread")) thread.TryEnqueue(() => Drag(window, parcel, mode));
+        else Drag(0, parcel, mode);
+    }
+
+    private static readonly Lazy<DispatcherQueue> OwnThread = new(() =>
+    {
+        var ready = new TaskCompletionSource<DispatcherQueue>();
+        var thread = new Thread(() =>
+        {
+            Native.OleInitialize(0);
+            var queue = DispatcherQueueController.CreateOnCurrentThread().DispatcherQueue;
+            ready.SetResult(queue);
+            queue.RunEventLoop();
+        }) { IsBackground = true, Name = "Drag and drop" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return ready.Task.Result;
+    });
+
+    private static void Log(string text) { lock (Wrappers) File.AppendAllText(Path.Combine(App.Paths.DataFolder, "drag.log"), $"{DateTime.Now:HH:mm:ss.fff} {text}\n"); }
+
+    private static unsafe void Feed(uint thread, bool post, CancellationToken done)
+    {
+        nint last = -1;
+        var name = stackalloc char[100];
+        while (!done.IsCancellationRequested)
+        {
+            Thread.Sleep(15);
+            var info = new Native.GuiThread { Size = Marshal.SizeOf<Native.GuiThread>() };
+            if (!Native.GetGUIThreadInfo(thread, ref info)) continue;
+            if (info.Capture != last)
+            {
+                var n = info.Capture == 0 ? 0 : Native.GetClassName(info.Capture, name, 100);
+                Log($"  capture {info.Capture:X} {new string(name, 0, n)} button {Native.GetAsyncKeyState(1) < 0}");
+                last = info.Capture;
+            }
+            if (info.Capture == 0 || !post) continue;
+            Native.GetCursorPos(out var at);
+            Native.ScreenToClient(info.Capture, ref at);
+            var down = Native.GetAsyncKeyState(1) < 0;
+            Native.PostMessage(info.Capture, down ? 0x200u : 0x202u, down ? 1 : 0, (at.Y << 16) | (at.X & 0xFFFF));
+        }
     }
 
     /// <summary>On a thread outside the window's, so that calls to the object arrive on such threads as well.</summary>
@@ -55,8 +101,13 @@ internal static class DragOut
     }
 
     /// <summary>Returns when the button is let go. The window keeps working in the meantime.</summary>
-    private static unsafe void Drag(nint window, nint parcel)
+    private static unsafe void Drag(uint window, nint parcel, string mode)
     {
+        var mine = Native.GetCurrentThreadId();
+        using var over = new CancellationTokenSource();
+        Log($"{mode}: starts, button {Native.GetAsyncKeyState(1) < 0}");
+        if (window != 0) Log($"  attached {Native.AttachThreadInput(mine, window, true)}");
+        var feed = Task.Run(() => Feed(mine, mode.EndsWith("post"), over.Token));
         Marshal.ThrowExceptionForHR(Native.CoGetInterfaceAndReleaseStream(parcel, DataObjectId, out var files));
         nint whole = 0;
         try
@@ -69,10 +120,13 @@ internal static class DragOut
                 ((delegate* unmanaged[Stdcall]<nint, int, int>)(*(nint**)async)[3])(async, 1);
                 Marshal.Release(async);
             }
-            Native.SHDoDragDrop(window, whole, 0, Copy | Move, out _);
+            var hr = Native.SHDoDragDrop(0, whole, 0, Copy | Move, out var effect);
+            Log($"  ends with {hr:X8}, effect {effect}, button {Native.GetAsyncKeyState(1) < 0}");
         }
         finally
         {
+            over.Cancel();
+            if (window != 0) Native.AttachThreadInput(mine, window, false);
             if (whole != 0) Marshal.Release(whole);
             Marshal.Release(files);
         }

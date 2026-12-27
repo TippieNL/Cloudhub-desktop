@@ -78,6 +78,8 @@ void SignIn(string address, string user, string password)
 void Page(string name) { robot.Press(robot.Find(name, within: robot.Find("Navigation"))); Thread.Sleep(300); }
 void Folder(string name) { Page("Files"); robot.Press(Wait(() => robot.Try("Files", robot.Find("Breadcrumb")), "the first crumb")); robot.DoubleClick(robot.Row(name)); Until(() => robot.TryRow(name) is null, $"the folder {name} to open"); }
 string Said() => robot.AllText();
+// A second click right after another would count as a double click.
+void Pause() => Thread.Sleep(800);
 void Dialog(string button) { robot.Press("PrimaryButton"); robot.Gone("PrimaryButton"); _ = button; }
 
 Step("It starts and asks for a server", () => { Start(); robot.Find("AddressBox"); robot.Shot("Sign in"); }, essential: true);
@@ -127,11 +129,11 @@ Step("A picture opens, zooms and turns", () =>
     robot.Shot("Picture turned, with information");
     robot.Press("Information");
 });
-foreach (var (file, wanted) in new[] { ("Dusk.webp", "%"), ("Dusk.avif", "%"), ("Mark.svg", "%"), ("Panorama.jpg", "%"), ("Sunrise.gif", "%"), ("Taken upright.jpg", "%"), ("Badge.png", "%") })
+foreach (var file in new[] { "Badge.png", "Dusk.avif", "Dusk.webp", "Mark.svg", "Panorama.jpg", "Sunrise.gif", "Taken upright.jpg" })
     Step($"{file} is shown, or it is explained why not", () =>
     {
-        while (robot.TextOf("ViewerTitle") != file) { robot.Press("NextButton"); if (robot.Find("NextButton").Current.IsEnabled is false && robot.TextOf("ViewerTitle") != file) for (var i = 0; i < 15; i++) robot.Key(Keys.Left); }
-        Until(() => robot.Try("ErrorText") is not null || (robot.Try("ZoomText")?.Current.Name.Contains(wanted) ?? false), "the picture or a reason");
+        while (robot.TextOf("ViewerTitle") != file) robot.Press("NextButton");
+        Until(() => robot.Try("ErrorText") is not null || (robot.Try("ZoomText")?.Current.Name.Contains('%') ?? false), "the picture or a reason");
         robot.Shot(file);
         if (robot.Try("ErrorText") is { } error) { Console.WriteLine($"    {error.Current.Name}"); if (!file.StartsWith("Dusk")) throw new ExpectationException(error.Current.Name); }
     });
@@ -183,6 +185,7 @@ Step("A PDF shows its pages", () =>
 Step("Code and text can be read", () =>
 {
     Folder("Projects");
+    Pause();
     robot.DoubleClick(robot.Row("backup.py"));
     Until(() => robot.Try("Contents of the file") is { } t && ((ValuePattern)t.GetCurrentPattern(ValuePattern.Pattern)).Current.Value.Contains("def changed"), "the text");
     robot.Shot("Code");
@@ -239,15 +242,46 @@ Step("Several files are downloaded", () =>
     Until(() => File.Exists(Path.Combine(downloads, "Large file.bin")) && File.Exists(Path.Combine(downloads, "Small file.txt")), "both files on the disk", 60);
     if (!File.ReadAllBytes(Path.Combine(downloads, "Large file.bin")).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(local, "Large file.bin")))) throw new ExpectationException("The file came back different.");
 });
+foreach (var mode in new[] { "thread", "thread+post", "ui+post", "ui" })
+    Step($"Experiment: {mode}", () =>
+    {
+        File.WriteAllText(Path.Combine(data, "dragmode.txt"), mode);
+        var outside = Directory.CreateDirectory(Path.Combine(work, "Experiment")).FullName;
+        var hwnd = robot.Window.Current.NativeWindowHandle;
+        MoveWindow(hwnd, 0, 0, 900, 900, true);
+        using var explorer = Process.Start("explorer.exe", $"\"{outside}\"");
+        var other = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass")), "Explorer", 30);
+        MoveWindow(other.Current.NativeWindowHandle, 900, 0, 900, 900, true);
+        Thread.Sleep(2000);
+        SetForegroundWindow(hwnd);
+        Pause();
+        robot.Drag(Middle(robot.Row("Small file.txt")), new(1450, 650), () => robot.Screen($"Experiment {mode}"));
+        var there = false;
+        for (var i = 0; i < 30 && !there; i++) { Thread.Sleep(200); there = File.Exists(Path.Combine(outside, "Small file.txt")); }
+        robot.Screen($"Experiment {mode}, after");
+        robot.Key(Keys.Escape); robot.Key(Keys.Escape);
+        Thread.Sleep(500);
+        Console.WriteLine($"    file there: {there}\n{File.ReadAllText(Path.Combine(data, "drag.log"))}");
+        File.Delete(Path.Combine(data, "drag.log"));
+        try { ((WindowPattern)other.GetCurrentPattern(WindowPattern.Pattern)).Close(); } catch (Exception e) when (e is InvalidOperationException or ElementNotAvailableException) { }
+        Thread.Sleep(500);
+        Directory.Delete(outside, true);
+        File.Delete(Path.Combine(data, "dragmode.txt"));
+        MoveWindow(hwnd, 40, 30, 1360, 860, true);
+        SetForegroundWindow(hwnd);
+        Pause();
+    });
 Step("A file is dragged into a folder", () =>
 {
     robot.Key(Keys.N, control: true, shift: true);
     robot.Find("PrimaryButton");
     robot.Type("Inside");
     Dialog("Create");
-    robot.Click(robot.Row("Small file.txt"));
+    robot.Row("Inside");
+    Pause();
     robot.Drag(Middle(robot.Row("Small file.txt")), Middle(robot.Row("Inside")), () => robot.Screen("Dragging to a folder"));
     Until(() => robot.TryRow("Small file.txt") is null, "the file to leave", 20);
+    Pause();
     robot.DoubleClick(robot.Row("Inside"));
     robot.Row("Small file.txt");
 });
@@ -266,7 +300,7 @@ Step("A file is dragged out to Explorer, and one dragged in", () =>
         SetForegroundWindow(hwnd);
         Thread.Sleep(500);
         var there = other.Current.BoundingRectangle;
-        robot.Click(robot.Row("Small file.txt"));
+        Pause();
         robot.Drag(Middle(robot.Row("Small file.txt")), new(there.X + there.Width / 2, there.Y + there.Height * 0.7), () => robot.Screen("Dragging to Explorer"));
         Until(() => File.Exists(Path.Combine(outside, "Small file.txt")), "the file in the folder of Explorer", 20);
         Until(() => { try { return File.ReadAllText(Path.Combine(outside, "Small file.txt")) == "small"; } catch (IOException) { return false; } }, "its contents");
@@ -307,8 +341,14 @@ Step("Search looks in all folders", () =>
     robot.Key(Keys.F, control: true);
     robot.Type("boat");
     robot.Row("Boat trip.mp4", 20);
+    robot.Row("/Videos");
     robot.Shot("Search");
     robot.Key(Keys.Escape);
+    robot.Row("Many");
+    robot.Key(Keys.F, control: true);
+    robot.Type("boat");
+    robot.Row("Boat trip.mp4", 20);
+    robot.Press(robot.Find("Files", within: robot.Find("Breadcrumb")));
     robot.Row("Many");
 });
 Step("A folder of 3000 files opens and scrolls without waiting", () =>
@@ -357,7 +397,7 @@ Step("A favorite shows under Favorites", () =>
     robot.Row("Notes.md");
     robot.Shot("Favorites");
 });
-foreach (var (page, sign) in new[] { ("Recent files", "Alps at dawn.jpg"), ("Storage", "Largest folders"), ("Users", "viewer"), ("Security log", "admin"), ("Account", "Change password") })
+foreach (var (page, sign) in new[] { ("Recent files", "backup.py"), ("Storage", "Largest folders"), ("Users", "viewer"), ("Security log", "admin"), ("Account", "Change password") })
     Step($"{page} shows its contents", () => { Page(page); Until(() => Said().Contains(sign), $"“{sign}”", 30); Thread.Sleep(600); robot.Shot(page); });
 Step("Settings change the look at once", () =>
 {
@@ -397,8 +437,9 @@ Step("Two-step verification is turned on with a code from a text message", () =>
     robot.Key(Keys.A, control: true);
     robot.Type("+31612345678");
     robot.Shot("Phone number");
-    Dialog("Next");
-    robot.Find("PrimaryButton");
+    robot.Press("PrimaryButton");
+    robot.Find("Enter your password to continue.");
+    Thread.Sleep(500);
     robot.Type("editor2-test-pass-123");
     Dialog("Continue");
     robot.Find("StageCode");

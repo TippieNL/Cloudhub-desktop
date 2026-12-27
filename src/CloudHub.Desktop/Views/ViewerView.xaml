@@ -5,6 +5,7 @@
     xmlns:ui="using:CloudHub.Desktop"
     xmlns:viewers="using:CloudHub.Desktop.Views.Viewers"
     IsTabStop="True"
+    TabFocusNavigation="Cycle"
     UseSystemFocusVisuals="False">
     <Grid x:Name="Everything" Background="{ThemeResource ViewerBackgroundBrush}">
         <Grid.RowDefinitions>

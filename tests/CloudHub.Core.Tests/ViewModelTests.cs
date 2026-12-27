@@ -149,9 +149,24 @@ public class ViewModelTests
         Assert.Equal(1, p.Rig.Server.Count("/api/files/search"));
         Assert.True(p.Browser.IsSearching);
         Assert.False(p.Browser.CanAdd);
+        Assert.Equal(["/A", "/"], p.Browser.Items.Select(r => r.Place));
         p.Browser.Query = "";
         await p.Shows("A", "note two.txt", "x.txt");
         Assert.False(p.Browser.IsSearching);
+        Assert.All(p.Browser.Items, r => Assert.Equal("", r.Place));
+    }
+
+    [Fact]
+    public async Task A_click_on_the_searched_folder_leaves_the_results()
+    {
+        using var p = await New("/A/note one.txt", "/x.txt").EnterAsync();
+        p.Browser.Query = "note";
+        await p.Shows("note one.txt");
+        Assert.Equal(["Files", "Search results"], p.Browser.Crumbs.Select(c => c.Name));
+        await p.Browser.GoAsync(p.Browser.Crumbs[0].Path);
+        await p.Shows("A", "x.txt");
+        Assert.Equal("", p.Browser.Query);
+        Assert.Equal(["Files"], p.Browser.Crumbs.Select(c => c.Name));
     }
 
     [Fact]

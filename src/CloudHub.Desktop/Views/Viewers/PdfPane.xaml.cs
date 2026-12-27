@@ -167,10 +167,14 @@ public sealed partial class PdfPane : UserControl, IPane
 
     private void ShowPlace()
     {
-        if (_rows.Count == 0 || Pages.ItemsPanelRoot is not ItemsStackPanel panel || _scroller is null) return;
-        // The page in the middle, or the last one at the very end.
-        var middle = _scroller.VerticalOffset >= _scroller.ScrollableHeight - 1 && _scroller.ScrollableHeight > 0 ? panel.LastVisibleIndex : panel.FirstVisibleIndex;
-        PageText.Text = $"Page {Math.Max(0, middle) + 1} of {_rows.Count}";
+        if (_rows.Count == 0 || _scroller is not { ExtentHeight: > 0 } s) return;
+        // The page in the middle, or the first or last one at the very ends. Worked out from the place itself: which
+        // pages the list says it shows is, right after a jump, still about where it came from.
+        const double between = 16;
+        var middle = (s.VerticalOffset + s.ViewportHeight / 2) / s.ExtentHeight * _rows.Sum(r => r.Height + between);
+        var page = s.VerticalOffset >= s.ScrollableHeight - 1 ? _rows.Count - 1 : 0;
+        if (s.VerticalOffset > 1) while (page < _rows.Count - 1 && (middle -= _rows[page].Height + between) > 0) page++;
+        PageText.Text = $"Page {(s.ScrollableHeight < 1 ? 0 : page) + 1} of {_rows.Count}";
     }
 
     public bool HandleKey(VirtualKey key)

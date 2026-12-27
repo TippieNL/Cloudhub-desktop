@@ -162,7 +162,7 @@ public sealed partial class BrowserViewModel : PageViewModel
         IsSearching = false;
         if (Query.Length > 0) Query = "";
         Path = path;
-        Crumbs = [.. VirtualPath.Crumbs(path).Select(c => new Crumb(c.Name, c.Path))];
+        ShowCrumbs();
         Selection = [];
         Moved();
         // A folder seen before appears at once and is brought up to date behind the scenes.
@@ -171,6 +171,13 @@ public sealed partial class BrowserViewModel : PageViewModel
         else { _entries = []; Items.ReplaceAll([]); Counts = ""; }
         await LoadAsync(quiet: known);
         if (known && Error is null && _select is not null) SelectWanted();
+    }
+
+    /// <summary>The results of a search stand below the folder that was searched, so that a click on that folder leaves them.</summary>
+    private void ShowCrumbs()
+    {
+        var crumbs = VirtualPath.Crumbs(Path).Select(c => new Crumb(c.Name, c.Path));
+        Crumbs = [.. IsSearching ? crumbs.Append(new Crumb("Search results", Path)) : crumbs];
     }
 
     private void Moved()
@@ -267,6 +274,7 @@ public sealed partial class BrowserViewModel : PageViewModel
         _typing?.Cancel();
         if (Query.Trim().Length < 2) return Task.CompletedTask;
         IsSearching = true;
+        ShowCrumbs();
         Selection = [];
         Items.ReplaceAll([]);
         Moved();
@@ -332,7 +340,7 @@ public sealed partial class BrowserViewModel : PageViewModel
         Items.SyncTo([.. shown.Select(e =>
         {
             if (rows.TryGetValue(e.Path, out var row)) row.Update(e);
-            else row = new FileRow(e, _previews) { IsFavorite = _favorites.IsFavorite(e.Path), IsCut = _clipboard is { Cut: true } c && c.Paths.Contains(e.Path) };
+            else row = new FileRow(e, _previews) { Place = IsSearching ? e.ParentPath : "", IsFavorite = _favorites.IsFavorite(e.Path), IsCut = _clipboard is { Cut: true } c && c.Paths.Contains(e.Path) };
             return row;
         })]);
         var folders = shown.Count(e => e.IsDirectory);

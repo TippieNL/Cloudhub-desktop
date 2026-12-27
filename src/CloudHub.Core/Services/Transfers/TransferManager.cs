@@ -47,7 +47,7 @@ public sealed class TransferSummary : ObservableObject
     {
         get
         {
-            if (!IsBusy) return Failed > 0 ? Format.Count(Failed, "transfer") + " failed" : Paused > 0 ? Format.Count(Paused, "transfer") + " paused" : "No transfers";
+            if (!IsBusy) return Failed > 0 ? Format.Count(Failed, "transfer") + " failed" : Paused > 0 ? Format.Count(Paused, "transfer") + " paused" : "No active transfers";
             var parts = new List<string> { Format.Count(Unfinished, "transfer"), $"{Percent:0}%" };
             if (Format.Speed(Speed) is { Length: > 0 } speed) parts.Add(speed);
             if (Format.Remaining(Remaining) is { Length: > 0 } left) parts.Add(left);

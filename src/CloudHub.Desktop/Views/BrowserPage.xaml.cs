@@ -200,7 +200,7 @@ public sealed partial class BrowserPage : Page, IRefreshable
 
     private void OnSearchKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Escape && ViewModel.Query.Length > 0) { ViewModel.Query = ""; e.Handled = true; }
+        if (e.Key == VirtualKey.Escape && ViewModel.Query.Length > 0) { ViewModel.Query = ""; FocusList(); e.Handled = true; }
         else if (e.Key == VirtualKey.Down && ViewModel.Items.Count > 0) { FocusList(); e.Handled = true; }
     }
 
@@ -230,6 +230,12 @@ public sealed partial class BrowserPage : Page, IRefreshable
         return true;
     }
 
+    /// <summary>A list keeps Enter to itself, although it has no use for it here.</summary>
+    private void OnListKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter && e.OriginalSource is SelectorItem) e.Handled = HandleKey(e.Key);
+    }
+
     // ---- Drag and drop ----
 
     private void OnDragItemsStarting(object sender, DragItemsStartingEventArgs e)
@@ -239,7 +245,7 @@ public sealed partial class BrowserPage : Page, IRefreshable
         {
             // Files may be dropped in other programs too, which takes the drag and drop of Windows itself.
             e.Cancel = true;
-            DispatcherQueue.TryEnqueue(() => _ = DragOut.RunAsync(WinRT.Interop.WindowNative.GetWindowHandle(App.Window), rows));
+            _ = DragOut.RunAsync(rows);
             return;
         }
         e.Data.Properties[DragOut.RowsFormat] = string.Join('\n', rows.Select(r => r.Path));

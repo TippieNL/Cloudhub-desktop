@@ -89,6 +89,14 @@ internal static unsafe partial class Native
     [LibraryImport("user32")] public static partial short GetAsyncKeyState(int key);
 
     // Drag and drop with other programs
+    [LibraryImport("user32")] public static partial uint GetWindowThreadProcessId(nint window, nint process);
+    [LibraryImport("kernel32")] public static partial uint GetCurrentThreadId();
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool AttachThreadInput(uint thread, uint to, [MarshalAs(UnmanagedType.Bool)] bool attach);
+    // EXPERIMENT
+    [StructLayout(LayoutKind.Sequential)] public struct GuiThread { public int Size; public uint Flags; public nint Active, Focus, Capture, MenuOwner, MoveSize, Caret; public int L, T, R, B; }
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetGUIThreadInfo(uint thread, ref GuiThread info);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool ScreenToClient(nint window, ref Point point);
+    [LibraryImport("user32", EntryPoint = "GetClassNameW")] public static partial int GetClassName(nint window, char* name, int count);
     [LibraryImport("ole32")] public static partial int OleInitialize(nint reserved);
     [LibraryImport("ole32")] public static partial int CoMarshalInterThreadInterfaceInStream(in Guid iid, nint unknown, out nint stream);
     [LibraryImport("ole32")] public static partial int CoGetInterfaceAndReleaseStream(nint stream, in Guid iid, out nint pointer);

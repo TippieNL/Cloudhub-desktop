@@ -18,6 +18,7 @@ $data = "$env:LocalAppData\CloudHub Desktop"
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 function Show-Logs {
+    cmdkey /list
     Get-ChildItem "$env:TEMP\Setup Log*" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 30
     if (Test-Path "$data\errors.log") { Get-Content "$data\errors.log" }
 }
@@ -51,14 +52,15 @@ Check 'it stops when asked' { $p.ExitCode -eq 0 -and -not (Running) }
 
 if (-not (Test-Path $run)) { New-Item $run | Out-Null }
 Set-ItemProperty $run 'CloudHub Desktop' "`"$exe`" --background"
-cmdkey /generic:"CloudHub Desktop/test/password" /user:test /pass:test | Out-Null
+cmdkey /generic:"CloudHub Desktop/test/password" /user:test /pass:test
 Set-Content "$data\kept.txt" 'kept'
 Start-Process $exe
 Check 'it runs while being removed' { (Running).Count -eq 1 }
 Start-Process "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
 Check 'the program is gone' { -not (Test-Path $app) -and -not (Running) }
 Check 'it no longer starts with Windows' { -not (Get-ItemProperty $run).'CloudHub Desktop' }
-Check 'without asking, settings stay' { (Test-Path "$data\kept.txt") -and (cmdkey /list | Select-String 'CloudHub Desktop/test') }
+Check 'without asking, settings stay' { Test-Path "$data\kept.txt" }
+Check 'and so do passwords' { cmdkey /list | Select-String 'CloudHub Desktop/test' }
 
 Install
 $p = Start-Process $exe '--forget-everything' -PassThru -Wait

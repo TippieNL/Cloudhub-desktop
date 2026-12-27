@@ -4,7 +4,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     NavigationCacheMode="Required">
     <ScrollViewer>
-        <StackPanel Padding="{StaticResource PagePadding}" MaxWidth="820">
+        <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="820" /></Grid.ColumnDefinitions>
+        <StackPanel Padding="{StaticResource PagePadding}">
             <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
             <TextBlock Text="Appearance" Style="{StaticResource SectionTitle}" />
             <Grid Style="{StaticResource SettingRow}">
@@ -166,5 +168,6 @@
                 <HyperlinkButton Grid.Column="1" Content="Project page" NavigateUri="https://github.com/TippieNL/Cloudhub-desktop" VerticalAlignment="Center" />
             </Grid>
         </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>
