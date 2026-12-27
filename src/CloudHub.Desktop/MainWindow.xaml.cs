@@ -56,7 +56,7 @@ public sealed partial class MainWindow : Window
 
         _ = new TaskbarProgress(_handle, _transfers.Summary);
         _tray = new TrayIcon(_handle, _transfers.Summary);
-        _tray.Open += BringToFront;
+        _tray.Open += () => BringToFront();
         _tray.Exit += Exit;
         _tray.PauseAll += _transfers.PauseAll;
         _tray.ResumeAll += _transfers.ResumeAll;
@@ -88,13 +88,15 @@ public sealed partial class MainWindow : Window
         _ = Shell.StartAsync();
     }
 
-    public void BringToFront()
+    /// <returns>Whether it did: not when it is closing.</returns>
+    public bool BringToFront()
     {
-        if (_exiting) return;
+        if (_exiting) return false;
         AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         Activate();
         Native.SetForegroundWindow(_handle);
+        return true;
     }
 
     // ---- Looks ----
@@ -361,7 +363,6 @@ public sealed partial class MainWindow : Window
     {
         if (_exiting) return;
         _exiting = true;
-        Program.Leave();
         Program.EndWithin(TimeSpan.FromSeconds(10));
         try
         {

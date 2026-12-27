@@ -90,7 +90,7 @@ public partial class App : Application
         Window = new MainWindow();
         Window.Start(hidden: background || Get<ISettingsService>().Current.StartMinimized);
         // Started a second time: the window that is there comes forward.
-        Program.OnOpen(() => queue.Run(() => Window.BringToFront()));
+        Program.OnOpen(() => queue.Run(() => { if (Window.BringToFront()) Program.Opened(); }));
         Program.OnQuit(() => queue.Run(() => Window.Exit()));
     }
 
@@ -119,8 +119,7 @@ public static class Program
 {
     private static readonly string Key = "CloudHub-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(App.Paths.DataFolder.ToLowerInvariant())))[..16];
     private static Mutex? _only;
-    private static EventWaitHandle? _open, _quit;
-    private static RegisteredWaitHandle? _opening;
+    private static EventWaitHandle? _open, _opened, _quit;
 
     [STAThread]
     public static int Main(string[] args)
@@ -158,35 +157,36 @@ public static class Program
         try
         {
             _only = new Mutex(false, Key);
+            // One that is still starting doesn't listen yet.
             for (var tries = 0; tries < 150; tries++)
             {
-                try { if (_only.WaitOne(100)) return true; }
-                catch (AbandonedMutexException) { return true; }
-                // One that is still starting doesn't listen yet, and one that is closing no longer does. Wait for either.
-                if (!EventWaitHandle.TryOpenExisting(Key + "-open", out var open)) continue;
-                // Only a program that was just started may put a window in front; pass that on.
-                Native.AllowSetForegroundWindow(uint.MaxValue);
-                using (open) open.Set();
-                return false;
+                if (_only.WaitOne(100)) return true;
+                if (!EventWaitHandle.TryOpenExisting(Key + "-open", out var open) || !EventWaitHandle.TryOpenExisting(Key + "-opened", out var opened)) continue;
+                using (open) using (opened)
+                {
+                    opened.Reset();
+                    // Only a program that was just started may put a window in front; pass that on.
+                    Native.AllowSetForegroundWindow(uint.MaxValue);
+                    open.Set();
+                    // Either it has come forward, or it was closing and has gone: then this one takes its place.
+                    return WaitHandle.WaitAny([_only, opened], TimeSpan.FromSeconds(20)) == 0;
+                }
             }
         }
+        catch (AbandonedMutexException) { return true; }
         catch (UnauthorizedAccessException) { Native.MessageBox(0, "CloudHub Desktop is already running as administrator. Close it first.", "CloudHub Desktop", Native.MessageBoxError); }
         return false;
     }
 
-    /// <summary>Do this when the app is started a second time.</summary>
+    /// <summary>Do this when the app is started a second time. It must call <see cref="Opened"/>, unless the app is closing.</summary>
     internal static void OnOpen(Action open)
     {
+        _opened = new EventWaitHandle(false, EventResetMode.AutoReset, Key + "-opened");
         _open = new EventWaitHandle(false, EventResetMode.AutoReset, Key + "-open");
-        _opening = ThreadPool.RegisterWaitForSingleObject(_open, (_, _) => open(), null, Timeout.Infinite, executeOnlyOnce: false);
+        ThreadPool.RegisterWaitForSingleObject(_open, (_, _) => open(), null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
-    /// <summary>From now on a second start waits until this one has gone, and takes its place.</summary>
-    internal static void Leave()
-    {
-        _opening?.Unregister(null);
-        _open?.Dispose();
-    }
+    internal static void Opened() => _opened?.Set();
 
     /// <summary>For when the app is asked to stop but something inside it keeps it alive.</summary>
     internal static void EndWithin(TimeSpan time) => new Thread(() =>

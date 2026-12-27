@@ -689,6 +689,7 @@ Step("Closing the window can leave it beside the clock", () => WithTheRightsOfEx
         if (!second.WaitForExit(10000)) throw new ExpectationException("A second one is running.");
     }
     robot.Find("CloseToTraySwitch");
+    PromoteTrayIcon();
     Close();
     robot.Click(robot.TrayIcon());
     Until(() => IsWindowVisible(hwnd), "the window to come back after a click on the icon");

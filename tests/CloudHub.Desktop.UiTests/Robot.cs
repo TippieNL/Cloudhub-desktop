@@ -255,22 +255,37 @@ public sealed class Robot(string shots)
             .LastOrDefault(b => b.Current.Name.Contains("CloudHub Desktop")), "the button on the taskbar").Current.BoundingRectangle;
     }
 
-    /// <summary>The icon of the app beside the clock, where Windows first puts it: under the arrow.</summary>
+    /// <summary>Put the icons of the app beside the clock, as somebody does who drags them there. Windows starts them off under the arrow.</summary>
+    public static void PromoteTrayIcon()
+    {
+        using var all = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings");
+        foreach (var name in all?.GetSubKeyNames() ?? [])
+        {
+            using var icon = all!.OpenSubKey(name, writable: true)!;
+            if (icon.GetValue("ExecutablePath") is not string path || !path.EndsWith("CloudHubDesktop.exe")) continue;
+            Console.WriteLine($"    Windows knows the icon “{icon.GetValue("InitialTooltip")}”, promoted: {icon.GetValue("IsPromoted")}");
+            icon.SetValue("IsPromoted", 1);
+        }
+    }
+
+    /// <summary>The icon of the app beside the clock, or under the arrow.</summary>
     public AutomationElement TrayIcon()
     {
         static AutomationElement? Under(AutomationElement parent) => parent.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>()
             .FirstOrDefault(b => b.Current.Name.StartsWith("CloudHub Desktop") && b.Current.AutomationId.Contains("NotifyItem"));
         var bar = AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_TrayWnd"));
+        try { return Wait(() => Under(bar), "the icon beside the clock", 5); } catch (ExpectationException) { }
         var arrow = bar.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>().First(b => b.Current.Name.Contains("Hidden Icons", StringComparison.OrdinalIgnoreCase));
         Click(arrow);
-        Thread.Sleep(1000);
+        Thread.Sleep(400);
+        Screen("Under the arrow");
         AutomationElement? Overflow() => AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().FirstOrDefault(w => w.Current.ClassName.Contains("Overflow"));
         try { return Wait(() => Under(bar) ?? (Overflow() is { } o ? Under(o) : null), "the icon beside the clock", 8); }
         catch (ExpectationException)
         {
             Console.WriteLine($"    under the arrow: {(Overflow() is { } o ? string.Join(" | ", o.FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>().Select(e => $"{e.Current.ControlType.ProgrammaticName} {e.Current.AutomationId} “{e.Current.Name}”")) : "nothing")}");
             Console.WriteLine($"    windows: {string.Join(" | ", AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().Select(w => $"{w.Current.ClassName} “{w.Current.Name}”"))}");
-            Screen("The icon is not there");
+            Console.WriteLine($"    in the bar: {string.Join(" | ", bar.FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>().Select(e => $"{e.Current.AutomationId} “{e.Current.Name}”"))}");
             throw;
         }
     }
