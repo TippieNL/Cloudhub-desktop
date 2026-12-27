@@ -1,0 +1,27 @@
+<UserControl
+    x:Class="CloudHub.Desktop.Views.Viewers.ImagePane"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer x:Name="Scroller" ZoomMode="Enabled" MinZoomFactor="0.01" MaxZoomFactor="20" HorizontalScrollMode="Enabled" VerticalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" SizeChanged="OnRoomChanged" ViewChanged="OnViewChanged" IsTabStop="False">
+            <Canvas x:Name="Sheet" HorizontalAlignment="Center" VerticalAlignment="Center" Background="Transparent" PointerWheelChanged="OnWheel" PointerPressed="OnPressed" PointerMoved="OnMoved" PointerReleased="OnReleased" PointerCaptureLost="OnReleased" DoubleTapped="OnDoubleTapped">
+                <Image x:Name="Picture" Stretch="Fill" RenderTransformOrigin="0.5,0.5">
+                    <Image.RenderTransform><RotateTransform x:Name="Turn" /></Image.RenderTransform>
+                </Image>
+            </Canvas>
+        </ScrollViewer>
+        <StackPanel x:Name="Bar" Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="2" Padding="8">
+            <Button Style="{StaticResource IconButton}" Click="OnTurnLeft" ToolTipService.ToolTip="Turn left (Shift+R)" AutomationProperties.Name="Turn left"><FontIcon Glyph="&#xE7AD;" FontSize="16" RenderTransformOrigin="0.5,0.5"><FontIcon.RenderTransform><ScaleTransform ScaleX="-1" /></FontIcon.RenderTransform></FontIcon></Button>
+            <Button Style="{StaticResource IconButton}" Click="OnTurnRight" ToolTipService.ToolTip="Turn right (R)" AutomationProperties.Name="Turn right"><FontIcon Glyph="&#xE7AD;" FontSize="16" /></Button>
+            <Button Style="{StaticResource IconButton}" Click="OnZoomOut" ToolTipService.ToolTip="Zoom out (−)" AutomationProperties.Name="Zoom out"><FontIcon Glyph="&#xE71F;" FontSize="16" /></Button>
+            <TextBlock x:Name="ZoomText" Width="52" TextAlignment="Center" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" AutomationProperties.LiveSetting="Off" />
+            <Button Style="{StaticResource IconButton}" Click="OnZoomIn" ToolTipService.ToolTip="Zoom in (+)" AutomationProperties.Name="Zoom in"><FontIcon Glyph="&#xE8A3;" FontSize="16" /></Button>
+            <Button x:Name="FitButton" Content="Fit" Click="OnFit" Style="{StaticResource StatusButton}" ToolTipService.ToolTip="Fit in the window (0)" />
+            <Button x:Name="ActualButton" Content="Actual size" Click="OnActual" Style="{StaticResource StatusButton}" ToolTipService.ToolTip="One pixel of the picture on one pixel of the screen (1)" />
+        </StackPanel>
+    </Grid>
+</UserControl>

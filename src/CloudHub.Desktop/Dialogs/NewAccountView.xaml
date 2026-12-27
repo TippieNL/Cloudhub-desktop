@@ -1,0 +1,11 @@
+<UserControl
+    x:Class="CloudHub.Desktop.Dialogs.NewAccountView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="12" MinWidth="360">
+        <TextBox x:Name="NewUsername" Header="User name" Text="{x:Bind ViewModel.Username, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsSpellCheckEnabled="False" MaxLength="100" />
+        <PasswordBox x:Name="NewPassword" Header="Password (at least 12 characters)" Password="{x:Bind ViewModel.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <RadioButtons x:Name="Role" Header="Role" SelectedIndex="{x:Bind ViewModel.RoleIndex, Mode=TwoWay}" />
+        <TextBlock Text="{x:Bind ViewModel.Problem, Mode=OneWay}" Foreground="{ThemeResource TroubleBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" MinHeight="18" />
+    </StackPanel>
+</UserControl>

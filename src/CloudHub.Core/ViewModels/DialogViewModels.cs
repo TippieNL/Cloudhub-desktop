@@ -39,7 +39,7 @@ public sealed partial class ShareViewModel(ISharingService sharing, IDesktop des
         finally { IsBusy = false; }
     }
 
-    [RelayCommand] private void Copy() { desktop.SetClipboardText(Url); CopyText = "Copied"; }
+    [RelayCommand] private void Copy() => CopyText = desktop.SetClipboardText(Url) ? "Copied" : "Try again";
 
     [RelayCommand]
     private async Task RevokeAsync()

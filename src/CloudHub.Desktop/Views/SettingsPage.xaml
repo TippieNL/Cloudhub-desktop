@@ -1,0 +1,170 @@
+<Page
+    x:Class="CloudHub.Desktop.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    NavigationCacheMode="Required">
+    <ScrollViewer>
+        <StackPanel Padding="{StaticResource PagePadding}" MaxWidth="820">
+            <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="Appearance" Style="{StaticResource SectionTitle}" />
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Theme" TextWrapping="Wrap" />
+                    <TextBlock Text="Light, dark, or the same as Windows" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <ComboBox x:Name="ThemeBox" Grid.Column="1" SelectedIndex="{x:Bind ViewModel.Theme, Mode=TwoWay}" MinWidth="180" VerticalAlignment="Center" AutomationProperties.Name="Theme"><ComboBoxItem Content="Same as Windows" /><ComboBoxItem Content="Light" /><ComboBoxItem Content="Dark" /></ComboBox>
+            </Grid>
+            <TextBlock Text="Files" Style="{StaticResource SectionTitle}" />
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Ask before deleting" TextWrapping="Wrap" />
+                    <TextBlock Text="Deleted files go to the trash of the server, if it keeps one" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="ConfirmDeleteSwitch" Grid.Column="1" IsOn="{x:Bind ViewModel.ConfirmDelete, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Ask before deleting" />
+            </Grid>
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Open the last folder" TextWrapping="Wrap" />
+                    <TextBlock Text="Start where you left off, instead of on the Home page" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="ReopenLastFolderSwitch" Grid.Column="1" IsOn="{x:Bind ViewModel.ReopenLastFolder, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Open the last folder" />
+            </Grid>
+            <TextBlock Text="Transfers" Style="{StaticResource SectionTitle}" />
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="When a file is already on the server" TextWrapping="Wrap" />
+                    <TextBlock Text="What an upload does with a name that is taken" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <ComboBox x:Name="ConflictBox" Grid.Column="1" SelectedIndex="{x:Bind ViewModel.Conflict, Mode=TwoWay}" MinWidth="180" VerticalAlignment="Center" AutomationProperties.Name="When a file is already on the server"><ComboBoxItem Content="Ask every time" /><ComboBoxItem Content="Keep both" /><ComboBoxItem Content="Replace" /><ComboBoxItem Content="Skip" /></ComboBox>
+            </Grid>
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Uploads at the same time" TextWrapping="Wrap" />
+                    <TextBlock Text="A phone as server is often fastest with two" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <NumberBox x:Name="ParallelUploadsBox" Grid.Column="1" Value="{x:Bind ViewModel.ParallelUploads, Mode=TwoWay}" Minimum="1" Maximum="6" SmallChange="1" SpinButtonPlacementMode="Compact" Width="96" VerticalAlignment="Center" AutomationProperties.Name="Uploads at the same time" />
+            </Grid>
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Downloads at the same time" TextWrapping="Wrap" />
+                    <TextBlock Text="Large files are sent in parts either way" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <NumberBox x:Name="ParallelDownloadsBox" Grid.Column="1" Value="{x:Bind ViewModel.ParallelDownloads, Mode=TwoWay}" Minimum="1" Maximum="6" SmallChange="1" SpinButtonPlacementMode="Compact" Width="96" VerticalAlignment="Center" AutomationProperties.Name="Downloads at the same time" />
+            </Grid>
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Ask where to save each download" TextWrapping="Wrap" />
+                    <TextBlock Text="Otherwise everything goes to the folder below" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="AskWhereToSaveSwitch" Grid.Column="1" IsOn="{x:Bind ViewModel.AskWhereToSave, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Ask where to save each download" />
+            </Grid>
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Download folder" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.DownloadFolder, Mode=OneWay}" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"><Button Content="Open" Command="{x:Bind ViewModel.OpenDownloadFolderCommand}" /><Button Content="Change…" Command="{x:Bind ViewModel.ChooseDownloadFolderCommand}" /></StackPanel>
+            </Grid>
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Notifications" TextWrapping="Wrap" />
+                    <TextBlock Text="Tell me when transfers finish while I am doing something else" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="NotificationsSwitch" Grid.Column="1" IsOn="{x:Bind ViewModel.Notifications, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Notifications" />
+            </Grid>
+            <TextBlock Text="Windows" Style="{StaticResource SectionTitle}" />
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Keep running in the background" TextWrapping="Wrap" />
+                    <TextBlock Text="Closing the window leaves an icon beside the clock, and transfers continue" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="CloseToTraySwitch" Grid.Column="1" IsOn="{x:Bind ViewModel.CloseToTray, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Keep running in the background" />
+            </Grid>
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Start with Windows" TextWrapping="Wrap" />
+                    <TextBlock Text="Starts in the background when you sign in to Windows" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="StartWithWindowsSwitch" Grid.Column="1" IsOn="{x:Bind ViewModel.StartWithWindows, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Start with Windows" />
+            </Grid>
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Start in the background" TextWrapping="Wrap" />
+                    <TextBlock Text="Also when you start the app yourself" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="StartMinimizedSwitch" Grid.Column="1" IsOn="{x:Bind ViewModel.StartMinimized, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Start in the background" />
+            </Grid>
+            <TextBlock Text="This PC" Style="{StaticResource SectionTitle}" />
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Thumbnails kept on this PC" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind ViewModel.CacheText, Mode=OneWay}" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="Clear" Command="{x:Bind ViewModel.ClearCacheCommand}" VerticalAlignment="Center" />
+            </Grid>
+            <Grid Style="{StaticResource SettingRow}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="CloudHub Desktop" TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind Version}" Style="{StaticResource Quiet}" />
+                </StackPanel>
+                <HyperlinkButton Grid.Column="1" Content="Project page" NavigateUri="https://github.com/TippieNL/Cloudhub-desktop" VerticalAlignment="Center" />
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

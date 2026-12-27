@@ -40,6 +40,8 @@ public sealed record AppSettings
     public int ParallelDownloads { get; init; } = 2;
     public bool Notifications { get; init; } = true;
     public bool CloseToTray { get; init; } = true;
+    /// <summary>Said once that closing the window doesn't close the app.</summary>
+    public bool TrayExplained { get; init; }
     public bool StartMinimized { get; init; }
     public bool ReopenLastFolder { get; init; } = true;
     public bool ConfirmDelete { get; init; } = true;

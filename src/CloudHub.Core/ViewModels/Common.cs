@@ -286,7 +286,6 @@ public sealed class FileActions(
     public Task ShareAsync(FileEntry entry) => dialogs.ShareAsync(entry);
     public Task ShowVersionsAsync(FileEntry entry) => dialogs.ShowVersionsAsync(entry);
     public void ShowInFolder(FileEntry entry) => navigator.ShowFolder(entry.ParentPath, entry.Name);
-    public void CopyPath(FileEntry entry) => desktop.SetClipboardText(entry.Path);
 
     public bool CanWrite => auth.User?.CanWrite ?? false;
 }

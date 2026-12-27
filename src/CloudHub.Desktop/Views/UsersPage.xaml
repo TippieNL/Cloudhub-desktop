@@ -1,0 +1,62 @@
+<views:ContentPage
+    x:Class="CloudHub.Desktop.Views.UsersPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:CloudHub.Desktop.Controls"
+    xmlns:ui="using:CloudHub.Desktop"
+    xmlns:views="using:CloudHub.Desktop.Views"
+    xmlns:vm="using:CloudHub.Core.ViewModels"
+    NavigationCacheMode="Required">
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid>
+            <TextBlock Text="Users" Style="{StaticResource PageTitle}" />
+            <Button x:Name="AddUser" Content="New account" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.AddCommand}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </Grid>
+        <ListView x:Name="Rows" Grid.Row="1" Margin="-12,0" ItemsSource="{x:Bind ViewModel.Items}" SelectionMode="None" Visibility="{x:Bind ViewModel.ShowContent, Mode=OneWay}" ItemContainerStyle="{StaticResource FullRow}">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="vm:AccountRow">
+                    <Grid ColumnSpacing="16" Padding="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <PersonPicture Width="32" Height="32" DisplayName="{x:Bind Account.Username}" AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind Username}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Style="{StaticResource Quiet}"><Run Text="{x:Bind Role}" /><Run Text=" · " /><Run Text="{x:Bind State}" /></TextBlock>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <TextBlock Text="Two-step" Style="{StaticResource Quiet}" />
+                            <TextBlock Text="{x:Bind TwoFactor}" Style="{StaticResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                            <TextBlock Text="Last sign-in" Style="{StaticResource Quiet}" />
+                            <TextBlock Text="{x:Bind LastSignIn}" Style="{StaticResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                        <Button Grid.Column="4" Style="{StaticResource IconButton}" IsEnabled="{x:Bind CanChange}" ToolTipService.ToolTip="Change this account" AutomationProperties.Name="Change this account">
+                            <FontIcon Glyph="&#xE712;" FontSize="14" />
+                            <Button.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Text="Change role…" Click="OnRole" />
+                                    <MenuFlyoutItem Text="Set a new password…" Click="OnPassword" />
+                                    <MenuFlyoutItem Text="Turn off two-step verification…" Click="OnTwoFactor" IsEnabled="{x:Bind Account.TwoFactorEnabled}" />
+                                    <MenuFlyoutItem Text="{x:Bind ToggleText}" Click="OnToggle" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem Text="Delete…" Click="OnDelete" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <c:PageState Grid.Row="1" Page="{x:Bind ViewModel}" EmptyGlyph="&#xE716;" EmptyTitle="No accounts" />
+    </Grid>
+</views:ContentPage>

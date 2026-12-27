@@ -70,7 +70,7 @@ public sealed class Person : IDialogs, IAdminDialogs, IFilePickers, IDesktop, IN
     public Task<string?> PickFolderAsync() => Task.FromResult(Picks);
     public Task<string?> PickSaveAsync(string suggestedName) => Task.FromResult(Picks is null ? null : Path.Combine(Picks, suggestedName))!;
     public string DownloadsFolder => Path.Combine(Rig.Folder, "Downloads");
-    public void SetClipboardText(string text) => Clip = text;
+    public bool SetClipboardText(string text) { Clip = text; return true; }
     public Task<IReadOnlyList<string>> ClipboardFilesAsync() => Task.FromResult(ClipFiles);
     public void Open(string path) => Opened.Add(path);
     public void ShowInExplorer(string path) => Opened.Add(path);

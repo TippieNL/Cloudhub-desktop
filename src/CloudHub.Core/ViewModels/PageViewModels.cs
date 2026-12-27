@@ -161,7 +161,12 @@ public sealed partial class SharedViewModel(ISharingService sharing, IDialogs di
         OnPropertyChanged(nameof(CanRevoke));
     }
 
-    [RelayCommand] private void CopyLink(ShareRow row) { desktop.SetClipboardText(row.Url); notices.Show("Link copied.", NoticeKind.Success); }
+    [RelayCommand]
+    private void CopyLink(ShareRow row)
+    {
+        if (desktop.SetClipboardText(row.Url)) notices.Show("Link copied.", NoticeKind.Success);
+        else notices.Show("Another program is using the clipboard. Try again.", NoticeKind.Warning);
+    }
     [RelayCommand] private void ShowInFolder(ShareRow row) => navigator.ShowFolder(row.Location, row.Name);
 
     [RelayCommand]

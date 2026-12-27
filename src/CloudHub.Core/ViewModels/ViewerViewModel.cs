@@ -31,6 +31,8 @@ public sealed partial class ViewerViewModel(IPreviewService previews, IFavorites
     [ObservableProperty][NotifyPropertyChangedFor(nameof(HasSubtitles))] public partial IReadOnlyList<SubtitleTrack> Subtitles { get; private set; } = [];
     [ObservableProperty] public partial SubtitleTrack? Subtitle { get; private set; }
     [ObservableProperty] public partial string SubtitleLine { get; private set; } = "";
+    /// <summary>What a song says about itself; its file name until that is known.</summary>
+    [ObservableProperty] public partial TrackInfo Track { get; private set; } = new("", "", "");
 
     /// <summary>Another file is to be shown. The page opens it with <see cref="OpenFile"/>.</summary>
     public event Action? Changed;
@@ -81,6 +83,7 @@ public sealed partial class ViewerViewModel(IPreviewService previews, IFavorites
         (Error, Text, IsTextCut, Measure, Subtitles, Subtitle, SubtitleLine, _cues) = (null, "", false, "", [], null, "", []);
         IsLoading = true;
         Current = entry;
+        Track = new TrackInfo(entry.Name, "", "");
         recent.Add(entry);
         Changed?.Invoke();
     }
@@ -123,6 +126,18 @@ public sealed partial class ViewerViewModel(IPreviewService previews, IFavorites
     public double Volume { get => settings.Current.Volume; set => settings.Update(s => s with { Volume = Math.Clamp(value, 0, 1) }); }
     /// <summary>Uploads leave the server some room while something is playing.</summary>
     public void Playing(bool playing) => uploads.Gentle = playing;
+
+    /// <summary>Read the names in a song, out of the same blocks the player uses.</summary>
+    public async Task LoadTrackAsync()
+    {
+        if (_file is not { } file || Current is not { } entry) return;
+        try
+        {
+            if (await MediaTags.ReadAsync(file.ReadAsync, file.Size, Closing) is { } tags && Current == entry) Track = tags with { Title = tags.Title.Length > 0 ? tags.Title : entry.Name };
+        }
+        // The player meets the same problem and reports it.
+        catch (Exception e) when (e is CloudHubException or InvalidDataException or IOException or HttpRequestException or OperationCanceledException) { }
+    }
 
     public async Task LoadSubtitlesAsync()
     {

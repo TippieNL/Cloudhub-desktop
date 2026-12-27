@@ -1,0 +1,29 @@
+<UserControl
+    x:Class="CloudHub.Desktop.Dialogs.ShareView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:CloudHub.Desktop">
+    <StackPanel Spacing="12" MinWidth="420">
+        <TextBlock Text="Anyone with the link can download this file, without an account." Style="{StaticResource QuietBody}" />
+        <InfoBar Severity="Error" IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}" Message="{x:Bind ViewModel.Error, Mode=OneWay}" IsClosable="False" />
+
+        <StackPanel Spacing="12" Visibility="{x:Bind ui:Ui.Not(ViewModel.HasLink), Mode=OneWay}">
+            <ComboBox x:Name="Lifetime" Header="The link works for" ItemsSource="{x:Bind ViewModel.Choices}" SelectedIndex="{x:Bind ViewModel.Lifetime, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+            <Button x:Name="CreateLink" Content="Create link" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.CreateCommand}" />
+        </StackPanel>
+
+        <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.HasLink, Mode=OneWay}">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="LinkBox" Text="{x:Bind ViewModel.Url, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="Link" />
+                <Button Grid.Column="1" Content="{x:Bind ViewModel.CopyText, Mode=OneWay}" Command="{x:Bind ViewModel.CopyCommand}" />
+            </Grid>
+            <TextBlock Text="{x:Bind ViewModel.Expiry, Mode=OneWay}" Style="{StaticResource Quiet}" />
+            <HyperlinkButton x:Name="RevokeLink" Content="Revoke this link" Command="{x:Bind ViewModel.RevokeCommand}" Padding="0" />
+        </StackPanel>
+        <TextBlock Text="{x:Bind ViewModel.Reach}" Visibility="{x:Bind ViewModel.HasReach}" Style="{StaticResource Quiet}" />
+    </StackPanel>
+</UserControl>

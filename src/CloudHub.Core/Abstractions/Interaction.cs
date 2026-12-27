@@ -28,7 +28,8 @@ public interface IFilePickers
 public interface IDesktop
 {
     string DownloadsFolder { get; }
-    void SetClipboardText(string text);
+    /// <returns>False when another program holds the clipboard.</returns>
+    bool SetClipboardText(string text);
     /// <summary>Files copied in Explorer, if any.</summary>
     Task<IReadOnlyList<string>> ClipboardFilesAsync();
     /// <summary>Open a file with the program Windows has for it.</summary>

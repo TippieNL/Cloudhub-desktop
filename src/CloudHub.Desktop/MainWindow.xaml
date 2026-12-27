@@ -1,0 +1,123 @@
+<Window
+    x:Class="CloudHub.Desktop.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:CloudHub.Desktop"
+    xmlns:views="using:CloudHub.Desktop.Views"
+    Title="CloudHub Desktop">
+    <Grid x:Name="Root" KeyDown="OnKeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnSearchKey" />
+            <KeyboardAccelerator Key="U" Modifiers="Control" Invoked="OnUploadKey" />
+            <KeyboardAccelerator Key="N" Modifiers="Control,Shift" Invoked="OnNewFolderKey" />
+            <KeyboardAccelerator Key="R" Modifiers="Control" Invoked="OnRefreshKey" />
+            <KeyboardAccelerator Key="F5" Invoked="OnRefreshKey" />
+            <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackKey" />
+            <KeyboardAccelerator Key="Right" Modifiers="Menu" Invoked="OnForwardKey" />
+            <KeyboardAccelerator Key="Up" Modifiers="Menu" Invoked="OnUpKey" />
+        </Grid.KeyboardAccelerators>
+
+        <TitleBar x:Name="AppTitleBar" Title="CloudHub Desktop" BackRequested="OnBackRequested" PaneToggleRequested="OnPaneToggle">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/CloudHub.png" />
+            </TitleBar.IconSource>
+            <TitleBar.RightHeader>
+                <Button x:Name="AccountButton" Style="{StaticResource StatusButton}" Padding="8,4" Visibility="{x:Bind Shell.IsReady, Mode=OneWay}" ToolTipService.ToolTip="Account and servers" AutomationProperties.Name="Account and servers">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PersonPicture Width="24" Height="24" DisplayName="{x:Bind Shell.UserName, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Text="{x:Bind Shell.UserName, Mode=OneWay}" VerticalAlignment="Center" MaxWidth="160" TextTrimming="CharacterEllipsis" />
+                        <FontIcon Glyph="&#xE70D;" FontSize="10" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <MenuFlyout x:Name="AccountMenu" Placement="BottomEdgeAlignedRight" Opening="OnAccountMenuOpening" />
+                    </Button.Flyout>
+                </Button>
+            </TitleBar.RightHeader>
+        </TitleBar>
+
+        <NavigationView
+            x:Name="Navigation"
+            Grid.Row="1"
+            Visibility="{x:Bind Shell.IsReady, Mode=OneWay}"
+            IsBackButtonVisible="Collapsed"
+            IsPaneToggleButtonVisible="False"
+            OpenPaneLength="232"
+            CompactModeThresholdWidth="640"
+            ExpandedModeThresholdWidth="1000"
+            SelectionChanged="OnNavigationSelected">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Home" Tag="Home"><NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Files" Tag="Files"><NavigationViewItem.Icon><FontIcon Glyph="&#xE8B7;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Favorites" Tag="Favorites"><NavigationViewItem.Icon><FontIcon Glyph="&#xE734;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Recent files" Tag="Recent"><NavigationViewItem.Icon><FontIcon Glyph="&#xE823;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Shared" Tag="Shared"><NavigationViewItem.Icon><FontIcon Glyph="&#xE72D;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Trash" Tag="Trash"><NavigationViewItem.Icon><FontIcon Glyph="&#xE74D;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Storage" Tag="Storage"><NavigationViewItem.Icon><FontIcon Glyph="&#xEDA2;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItemSeparator />
+                <NavigationViewItem Content="Transfers" Tag="Transfers">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8CB;" /></NavigationViewItem.Icon>
+                    <NavigationViewItem.InfoBadge>
+                        <InfoBadge Value="{x:Bind Shell.Transfers.Unfinished, Mode=OneWay}" Visibility="{x:Bind Shell.Transfers.IsBusy, Mode=OneWay}" />
+                    </NavigationViewItem.InfoBadge>
+                </NavigationViewItem>
+                <NavigationViewItemHeader Content="Administration" Visibility="{x:Bind Shell.IsAdmin, Mode=OneWay}" />
+                <NavigationViewItem Content="Users" Tag="Users" Visibility="{x:Bind Shell.IsAdmin, Mode=OneWay}"><NavigationViewItem.Icon><FontIcon Glyph="&#xE716;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Security log" Tag="Security" Visibility="{x:Bind Shell.IsAdmin, Mode=OneWay}"><NavigationViewItem.Icon><FontIcon Glyph="&#xEA18;" /></NavigationViewItem.Icon></NavigationViewItem>
+            </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="Account" Tag="Account"><NavigationViewItem.Icon><FontIcon Glyph="&#xE77B;" /></NavigationViewItem.Icon></NavigationViewItem>
+            </NavigationView.FooterMenuItems>
+            <Frame x:Name="Pages" />
+        </NavigationView>
+
+        <views:SignInView x:Name="SignIn" Grid.Row="1" Grid.RowSpan="2" Visibility="{x:Bind Shell.IsSignIn, Mode=OneWay}" />
+
+        <!-- Status bar -->
+        <Grid x:Name="StatusBar" Grid.Row="2" Padding="8,2" ColumnSpacing="4" Visibility="{x:Bind Shell.IsReady, Mode=OneWay}" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel x:Name="ConnectionStatus" Orientation="Horizontal" Spacing="6" Padding="8,2" VerticalAlignment="Center">
+                <Ellipse Width="8" Height="8" Fill="{ThemeResource GoodBrush}" Visibility="{x:Bind Shell.IsConnected, Mode=OneWay}" />
+                <Ellipse Width="8" Height="8" Fill="{ThemeResource CautionBrush}" Visibility="{x:Bind ui:Ui.Not(Shell.IsConnected), Mode=OneWay}" />
+                <TextBlock x:Name="ConnectionText" Text="{x:Bind Shell.Connection, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock Text="{x:Bind Shell.ServerName, Mode=OneWay}" Style="{StaticResource Quiet}" />
+                <FontIcon Glyph="{x:Bind ui:Ui.LockGlyph(Shell.IsSecure), Mode=OneWay}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" ToolTipService.ToolTip="{x:Bind ui:Ui.LockText(Shell.IsSecure), Mode=OneWay}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="12,0">
+                <TextBlock x:Name="CountsText" Text="{x:Bind Shell.Browser.Counts, Mode=OneWay}" Style="{StaticResource Quiet}" />
+                <TextBlock x:Name="SelectionText" Text="{x:Bind Shell.Browser.SelectionText, Mode=OneWay}" Style="{StaticResource Quiet}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Visibility="{x:Bind Shell.Activity.IsActive, Mode=OneWay}">
+                <ProgressRing Width="14" Height="14" IsActive="{x:Bind Shell.Activity.IsActive, Mode=OneWay}" />
+                <TextBlock Text="{x:Bind Shell.Activity.Text, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
+                <Button Content="Stop" Command="{x:Bind Shell.Activity.StopCommand}" Style="{StaticResource StatusButton}" FontSize="12" />
+            </StackPanel>
+            <Button x:Name="TransfersButton" Grid.Column="3" Style="{StaticResource StatusButton}" Click="OnTransfersClick" ToolTipService.ToolTip="Show transfers">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE8CB;" FontSize="12" />
+                    <TextBlock Text="{x:Bind Shell.Transfers.Text, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" />
+                    <ProgressBar Width="80" Value="{x:Bind Shell.Transfers.Percent, Mode=OneWay}" VerticalAlignment="Center" Visibility="{x:Bind Shell.Transfers.IsBusy, Mode=OneWay}" AutomationProperties.Name="Progress of all transfers" />
+                </StackPanel>
+            </Button>
+            <TextBlock Grid.Column="4" Text="{x:Bind Shell.StorageText, Mode=OneWay}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="8,0" />
+        </Grid>
+
+        <views:ViewerView x:Name="Viewer" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed" />
+
+        <InfoBar x:Name="Notice" Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="24" MaxWidth="640" IsOpen="False" Closed="OnNoticeClosed">
+            <InfoBar.ActionButton>
+                <Button x:Name="NoticeAction" Click="OnNoticeAction" />
+            </InfoBar.ActionButton>
+        </InfoBar>
+    </Grid>
+</Window>

@@ -1,0 +1,76 @@
+<views:ContentPage
+    x:Class="CloudHub.Desktop.Views.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:CloudHub.Desktop.Controls"
+    xmlns:ui="using:CloudHub.Desktop"
+    xmlns:views="using:CloudHub.Desktop.Views"
+    xmlns:vm="using:CloudHub.Core.ViewModels"
+    NavigationCacheMode="Required">
+    <Grid>
+        <ScrollViewer Visibility="{x:Bind ViewModel.ShowContent, Mode=OneWay}">
+            <StackPanel Padding="{StaticResource PagePadding}" Spacing="4">
+                <TextBlock Text="{x:Bind ViewModel.Greeting, Mode=OneWay}" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="{x:Bind ViewModel.Server, Mode=OneWay}" Style="{StaticResource QuietBody}" />
+                <Grid ColumnSpacing="12" Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Style="{StaticResource Card}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="{x:Bind ViewModel.Storage.Title, Mode=OneWay, FallbackValue='Storage'}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <ProgressBar Value="{x:Bind ViewModel.Storage.Percent, Mode=OneWay, FallbackValue=0}" AutomationProperties.Name="Storage used" />
+                            <TextBlock Text="{x:Bind ViewModel.Storage.Text, Mode=OneWay, FallbackValue=''}" Style="{StaticResource Quiet}" />
+                            <HyperlinkButton Content="Details" Click="OnStorage" Padding="0" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid Grid.Column="1" Style="{StaticResource Card}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Transfers" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <ProgressBar Value="{x:Bind ViewModel.Transfers.Percent, Mode=OneWay}" AutomationProperties.Name="Progress of all transfers" />
+                            <TextBlock Text="{x:Bind ViewModel.Transfers.Text, Mode=OneWay}" Style="{StaticResource Quiet}" />
+                            <HyperlinkButton Content="Show transfers" Click="OnTransfers" Padding="0" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+                <StackPanel Visibility="{x:Bind ViewModel.HasRecent, Mode=OneWay}">
+                <TextBlock Text="Recent files" Style="{StaticResource SectionTitle}" />
+                <GridView x:Name="RecentTiles" ItemsSource="{x:Bind ViewModel.Recent}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnOpen" ContainerContentChanging="OnRowShown" Margin="-4,0" ScrollViewer.VerticalScrollMode="Disabled">
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FileRow">
+                            <Grid Width="148" Height="148" Padding="8" RowSpacing="6" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" ToolTipService.ToolTip="{x:Bind Path}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <c:FileIcon Kind="{x:Bind Entry.Kind}" Thumbnail="{x:Bind Thumbnail, Mode=OneWay}" Size="44" />
+                                <TextBlock Grid.Row="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
+                            </Grid>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+                </StackPanel>
+                <StackPanel Visibility="{x:Bind ViewModel.HasFavorites, Mode=OneWay}">
+                <TextBlock Text="Favorites" Style="{StaticResource SectionTitle}" />
+                <GridView x:Name="FavoriteTiles" ItemsSource="{x:Bind ViewModel.Favorites}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnOpen" ContainerContentChanging="OnRowShown" Margin="-4,0" ScrollViewer.VerticalScrollMode="Disabled">
+                    <GridView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FileRow">
+                            <Grid Width="148" Height="148" Padding="8" RowSpacing="6" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" ToolTipService.ToolTip="{x:Bind Path}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <c:FileIcon Kind="{x:Bind Entry.Kind}" Thumbnail="{x:Bind Thumbnail, Mode=OneWay}" Size="44" />
+                                <TextBlock Grid.Row="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
+                            </Grid>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+                </StackPanel>
+                <Button Content="Browse all files" Click="OnFiles" Style="{StaticResource AccentButtonStyle}" Margin="0,20,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+        <c:PageState Page="{x:Bind ViewModel}" />
+    </Grid>
+</views:ContentPage>

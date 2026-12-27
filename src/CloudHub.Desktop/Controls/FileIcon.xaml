@@ -1,0 +1,17 @@
+<UserControl
+    x:Class="CloudHub.Desktop.Controls.FileIcon"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False">
+    <Grid>
+        <FontIcon x:Name="Icon" />
+        <Border x:Name="Frame" Visibility="Collapsed" CornerRadius="4">
+            <Border.Background>
+                <ImageBrush x:Name="Picture" Stretch="UniformToFill" ImageFailed="OnImageFailed" ImageOpened="OnImageOpened" />
+            </Border.Background>
+        </Border>
+        <Border x:Name="PlayMark" Visibility="Collapsed" Width="28" Height="28" CornerRadius="14" Background="#99000000">
+            <FontIcon Glyph="&#xE768;" FontSize="12" Foreground="White" />
+        </Border>
+    </Grid>
+</UserControl>

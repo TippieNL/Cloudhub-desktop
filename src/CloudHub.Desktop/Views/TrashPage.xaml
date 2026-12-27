@@ -1,0 +1,53 @@
+<views:ContentPage
+    x:Class="CloudHub.Desktop.Views.TrashPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:CloudHub.Desktop.Controls"
+    xmlns:ui="using:CloudHub.Desktop"
+    xmlns:views="using:CloudHub.Desktop.Views"
+    xmlns:vm="using:CloudHub.Core.ViewModels"
+    NavigationCacheMode="Required">
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Trash" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="{x:Bind ViewModel.Summary, Mode=OneWay}" Style="{StaticResource Quiet}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="RestoreButton" Content="Restore" Command="{x:Bind ViewModel.RestoreCommand}" />
+                <Button x:Name="PurgeButton" Content="Delete for good" Command="{x:Bind ViewModel.PurgeCommand}" />
+                <Button x:Name="EmptyButton" Content="Empty trash" Command="{x:Bind ViewModel.EmptyCommand}" />
+            </StackPanel>
+        </Grid>
+        <ListView x:Name="Rows" Grid.Row="1" Margin="-12,0" ItemsSource="{x:Bind ViewModel.Items}" SelectionMode="Extended" SelectionChanged="OnSelectionChanged" Visibility="{x:Bind ViewModel.ShowContent, Mode=OneWay}" ItemContainerStyle="{StaticResource FullRow}">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="vm:TrashRow">
+                    <Grid ColumnSpacing="16" Padding="0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="28" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="80" />
+                        </Grid.ColumnDefinitions>
+                        <c:FileIcon Kind="{x:Bind Kind}" Width="28" Height="28" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"><Run Text="From" /><Run Text=" " /><Run Text="{x:Bind Location}" /></TextBlock>
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="{x:Bind Deleted}" Style="{StaticResource Cell}" />
+                        <TextBlock Grid.Column="3" Text="{x:Bind Size}" Style="{StaticResource Cell}" HorizontalAlignment="Right" />
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <c:PageState Grid.Row="1" Page="{x:Bind ViewModel}" EmptyGlyph="&#xE74D;" EmptyTitle="The trash is empty" EmptyText="{x:Bind ViewModel.EmptyText, Mode=OneWay}" />
+    </Grid>
+</views:ContentPage>

@@ -369,4 +369,24 @@ public class TransferTests
     [InlineData(1 << 20, 5000, 0.01, 1 << 20)]
     public void Chunks_grow_and_shrink_with_the_speed(int current, int sent, double seconds, int next) =>
         Assert.Equal(next, UploadService.NextChunk(current, sent, TimeSpan.FromSeconds(seconds), 8 << 20));
+
+    [Fact]
+    public async Task A_file_read_straight_from_the_server_survives_a_lost_connection_and_a_step_back()
+    {
+        using var rig = await new Rig().SignInAsync();
+        var bytes = Rig.Noise(700_000);
+        rig.Server.Put("/archive.zip", bytes);
+        var cuts = 0;
+        rig.Server.After = (r, a) => r.Route == "/api/files/download" && cuts++ == 0 ? FakeCloudHub.CutShort(a, 300_000) : a;
+        using var reader = new DownloadReader(rig.Api, (await rig.Files.ListAsync("/")).Single());
+        var got = new byte[bytes.Length];
+        for (var at = 0; at < got.Length;) at += await reader.ReadAsync(at, got.AsMemory(at, Math.Min(50_000, got.Length - at)));
+        Assert.Equal(bytes, got);
+        Assert.Equal(2, rig.Server.Count("/api/files/download"));
+        Assert.Equal(0, await reader.ReadAsync(got.Length, new byte[10]));
+
+        var again = new byte[100];
+        var n = await reader.ReadAsync(1000, again);
+        Assert.Equal(bytes[1000..(1000 + n)], again[..n]);
+    }
 }

@@ -1,0 +1,66 @@
+<views:ContentPage
+    x:Class="CloudHub.Desktop.Views.AccountPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:CloudHub.Desktop.Controls"
+    xmlns:ui="using:CloudHub.Desktop"
+    xmlns:views="using:CloudHub.Desktop.Views"
+    NavigationCacheMode="Required">
+    <Grid>
+        <ScrollViewer Visibility="{x:Bind ViewModel.ShowContent, Mode=OneWay}">
+            <StackPanel Padding="{StaticResource PagePadding}" Spacing="12" MaxWidth="720">
+                <TextBlock Text="Account" Style="{StaticResource PageTitle}" />
+                <Grid Style="{StaticResource Card}" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <PersonPicture Width="48" Height="48" DisplayName="{x:Bind ViewModel.Username, Mode=OneWay}" AutomationProperties.AccessibilityView="Raw" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="{x:Bind ViewModel.Username, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Style="{StaticResource Quiet}"><Run Text="{x:Bind ViewModel.Role, Mode=OneWay}" /><Run Text=" · " /><Run Text="{x:Bind ViewModel.Server, Mode=OneWay}" /></TextBlock>
+                    </StackPanel>
+                </Grid>
+                <InfoBar Severity="Error" IsOpen="{x:Bind ViewModel.HasProblem, Mode=OneWay}" Message="{x:Bind ViewModel.Problem, Mode=OneWay}" IsClosable="False" />
+
+                <TextBlock Text="Two-step verification" Style="{StaticResource SectionTitle}" />
+                <Grid Style="{StaticResource Card}">
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Name="TwoFactorText" Text="{x:Bind ViewModel.TwoFactorText, Mode=OneWay}" TextWrapping="Wrap" />
+                        <Button x:Name="EnableTwoFactor" Content="Turn on" Command="{x:Bind ViewModel.EnableCommand}" Visibility="{x:Bind ViewModel.CanEnable, Mode=OneWay}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ViewModel.IsOn, Mode=OneWay}">
+                            <Button Content="New recovery codes" Command="{x:Bind ViewModel.NewCodesCommand}" />
+                            <Button Content="Change phone" Command="{x:Bind ViewModel.ChangePhoneCommand}" />
+                            <Button Content="Turn off" Command="{x:Bind ViewModel.DisableCommand}" />
+                        </StackPanel>
+                        <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.InStage, Mode=OneWay}">
+                            <TextBlock Text="{x:Bind ViewModel.StageText, Mode=OneWay}" TextWrapping="Wrap" />
+                            <TextBox x:Name="StageCode" Header="Code" Width="220" HorizontalAlignment="Left" MaxLength="24" Text="{x:Bind ViewModel.Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Confirm" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.ConfirmCommand}" />
+                                <Button Content="Send again" Command="{x:Bind ViewModel.ResendCommand}" />
+                                <Button Content="Cancel" Command="{x:Bind ViewModel.CancelStageCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.HasCodes, Mode=OneWay}">
+                            <InfoBar Severity="Warning" IsOpen="True" IsClosable="False" Message="Keep these recovery codes somewhere safe. Each works once when you don't have your phone, and they are shown only now." />
+                            <TextBox x:Name="RecoveryCodes" Text="{x:Bind ViewModel.RecoveryCodes, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" AutomationProperties.Name="Recovery codes" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="Change password" Style="{StaticResource SectionTitle}" />
+                <Grid Style="{StaticResource Card}">
+                    <StackPanel Spacing="12" MaxWidth="360" HorizontalAlignment="Left" MinWidth="300">
+                        <PasswordBox Header="Current password" Password="{x:Bind ViewModel.CurrentPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <PasswordBox Header="New password (at least 12 characters)" Password="{x:Bind ViewModel.NewPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <PasswordBox Header="New password again" Password="{x:Bind ViewModel.RepeatPassword, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="{x:Bind ViewModel.PasswordProblem, Mode=OneWay}" Visibility="{x:Bind ui:Ui.Has(ViewModel.PasswordProblem), Mode=OneWay}" Foreground="{ThemeResource TroubleBrush}" Style="{StaticResource CaptionTextBlockStyle}" />
+                        <Button x:Name="ChangePassword" Content="Change password" Command="{x:Bind ViewModel.ChangePasswordCommand}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+        <c:PageState Page="{x:Bind ViewModel}" />
+    </Grid>
+</views:ContentPage>

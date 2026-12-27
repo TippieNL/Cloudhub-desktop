@@ -1,0 +1,36 @@
+<UserControl
+    x:Class="CloudHub.Desktop.Views.Viewers.PdfPane"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:viewers="using:CloudHub.Desktop.Views.Viewers">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ListView x:Name="Pages" SelectionMode="None" ContainerContentChanging="OnContainerChanging" SizeChanged="OnRoomChanged" Padding="0,8" ScrollViewer.HorizontalScrollMode="Enabled" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Pages">
+            <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                    <Setter Property="HorizontalContentAlignment" Value="Center" />
+                    <Setter Property="Padding" Value="8" />
+                    <Setter Property="IsTabStop" Value="False" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="viewers:PdfPageRow">
+                    <Border Width="{x:Bind Width, Mode=OneWay}" Height="{x:Bind Height, Mode=OneWay}" Background="White" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" AutomationProperties.Name="{x:Bind Name}">
+                        <Image Source="{x:Bind Picture, Mode=OneWay}" Stretch="Fill" />
+                    </Border>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="2" Padding="8">
+            <TextBlock x:Name="PageText" MinWidth="96" TextAlignment="Center" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
+            <Button Style="{StaticResource IconButton}" Click="OnZoomOut" ToolTipService.ToolTip="Zoom out (−)" AutomationProperties.Name="Zoom out"><FontIcon Glyph="&#xE71F;" FontSize="16" /></Button>
+            <TextBlock x:Name="ZoomText" Width="52" TextAlignment="Center" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
+            <Button Style="{StaticResource IconButton}" Click="OnZoomIn" ToolTipService.ToolTip="Zoom in (+)" AutomationProperties.Name="Zoom in"><FontIcon Glyph="&#xE8A3;" FontSize="16" /></Button>
+            <Button Content="Fit width" Click="OnFit" Style="{StaticResource StatusButton}" ToolTipService.ToolTip="As wide as the window (0)" />
+        </StackPanel>
+    </Grid>
+</UserControl>

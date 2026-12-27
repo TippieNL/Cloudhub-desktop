@@ -15,4 +15,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/CloudHub.Core/CloudHub.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Samples\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
