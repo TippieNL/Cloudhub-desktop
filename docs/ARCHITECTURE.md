@@ -112,3 +112,18 @@ made as if it may be refused, and a refusal is shown.
 | Dragging to Explorer | OLE virtual files: Explorer pulls the contents while it copies, so nothing is downloaded before the drop. Files only; a folder is saved with Download |
 | The mouse while dragging out | WinUI has mouse input sent as pointer messages, which the drag and drop of Windows does not listen to: the drag would never end. For its duration `DragOut` tells the window that has captured the mouse where the mouse is |
 | Tray, taskbar, startup | `Shell_NotifyIcon`, `ITaskbarList3`, the `Run` key of the current user |
+| One app per settings folder | A second start hands over to the first, which comes forward. If that one is just closing, the second waits until it has gone and takes its place |
+| Hiding in the tray | Only while there is an icon to bring the window back with; otherwise closing the window closes the app |
+| Work for the window's thread | Goes through `DispatcherQueue.Run`, which writes a fault to `errors.log`. An exception thrown out of the queue itself ends the app without a trace |
+| Closing | Settings and transfers are saved, then the process ends at once. Letting every library clean up made Windows' PDF library crash on PCs without a graphics card |
+
+### Rights
+
+Windows separates programs with ordinary rights from those of an administrator, and that shows in
+four places. None matters on a normal PC, where Explorer and the app have the same rights:
+
+- Run as administrator, WinUI takes no drag and drop at all
+  ([microsoft-ui-xaml #7690](https://github.com/microsoft/microsoft-ui-xaml/issues/7690)).
+- With fewer rights than Explorer, dragging between the two, the progress on the taskbar and the tray
+  icon don't work. Build machines run Explorer as administrator, so the UI test starts the app with
+  ordinary rights, and a second one as administrator for just those steps.
