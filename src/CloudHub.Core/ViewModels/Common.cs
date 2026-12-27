@@ -164,14 +164,7 @@ public sealed class FileActions(
         {
             var folder = settings.Current.DownloadFolder ?? desktop.DownloadsFolder;
             Directory.CreateDirectory(folder);
-            var item = transfers.DownloadTo(entry, Path.Combine(folder, LocalNames.Safe(entry.Name)));
-            void Done(Services.Transfers.TransferItem finished)
-            {
-                if (finished != item) return;
-                transfers.Completed -= Done;
-                desktop.Open(finished.LocalPath);
-            }
-            transfers.Completed += Done;
+            transfers.DownloadTo(entry, Path.Combine(folder, LocalNames.Safe(entry.Name)), done => desktop.Open(done.LocalPath));
             recent.Add(entry);
             return Task.CompletedTask;
         });

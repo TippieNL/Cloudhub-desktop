@@ -63,14 +63,14 @@ public interface ITransferManager : IDisposable
     /// <summary>Every transfer of this run and what was left of the last one. Changes on the UI thread only.</summary>
     ReadOnlyObservableCollection<TransferItem> Items { get; }
     TransferSummary Summary { get; }
-    event Action<TransferItem>? Completed;
     event Action<BatchResult>? BatchFinished;
 
     /// <summary>Queue files and whole folders. Folders are created and name conflicts settled before the first byte is sent.</summary>
     Task<QueueResult?> UploadAsync(IReadOnlyList<string> localPaths, string targetFolder, IProgress<string>? progress = null, CancellationToken ct = default);
     /// <summary>Queue files and, file by file, everything in folders.</summary>
     Task<QueueResult> DownloadAsync(IReadOnlyList<FileEntry> entries, string localFolder, IProgress<string>? progress = null, CancellationToken ct = default);
-    TransferItem DownloadTo(FileEntry entry, string localPath);
+    /// <param name="whenDone">Runs on the UI thread once the file is there; not when the download is cancelled.</param>
+    TransferItem DownloadTo(FileEntry entry, string localPath, Action<TransferItem>? whenDone = null);
     TransferItem DownloadZip(IReadOnlyList<FileEntry> entries, string localPath);
     TransferItem DownloadVersion(string path, FileVersion version, string localPath);
 
@@ -125,7 +125,6 @@ public sealed class TransferManager : ITransferManager
 
     public ReadOnlyObservableCollection<TransferItem> Items { get; }
     public TransferSummary Summary { get; } = new();
-    public event Action<TransferItem>? Completed;
     public event Action<BatchResult>? BatchFinished;
 
     // ---- Queueing ----
@@ -290,7 +289,7 @@ public sealed class TransferManager : ITransferManager
         RemotePath = file.Path, Size = file.Size, Modified = file.Modified,
     };
 
-    public TransferItem DownloadTo(FileEntry entry, string localPath) => Enqueue([FileRecord(entry, localPath, _auth.Profile?.Id ?? "")])[0];
+    public TransferItem DownloadTo(FileEntry entry, string localPath, Action<TransferItem>? whenDone = null) => Enqueue([FileRecord(entry, localPath, _auth.Profile?.Id ?? "")], whenDone)[0];
 
     public TransferItem DownloadZip(IReadOnlyList<FileEntry> entries, string localPath) => Enqueue([new TransferRecord
     {
@@ -303,9 +302,9 @@ public sealed class TransferManager : ITransferManager
         RemotePath = path, VersionId = version.Id, Size = version.Bytes,
     }])[0];
 
-    private List<TransferItem> Enqueue(IReadOnlyList<TransferRecord> records)
+    private List<TransferItem> Enqueue(IReadOnlyList<TransferRecord> records, Action<TransferItem>? whenDone = null)
     {
-        var items = records.Select(r => new TransferItem(r)).ToList();
+        var items = records.Select(r => new TransferItem(r) { WhenDone = whenDone }).ToList();
         lock (_lock)
         {
             _all.AddRange(items);
@@ -384,7 +383,7 @@ public sealed class TransferManager : ITransferManager
         if (end == TransferState.Completed)
         {
             if (item.IsUpload) _files.NotifyChanged(item.RemotePath);
-            _ui.Post(() => Completed?.Invoke(item));
+            if (item.WhenDone is { } whenDone) _ui.Post(() => whenDone(item));
         }
         Pump();
         CloseBatch();

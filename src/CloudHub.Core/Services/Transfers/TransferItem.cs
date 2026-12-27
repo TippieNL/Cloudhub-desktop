@@ -79,6 +79,7 @@ public sealed class TransferItem(TransferRecord record) : ObservableObject
     internal void Advance(long bytes) => Interlocked.Add(ref _transferred, bytes);
 
     internal CancellationTokenSource? Running { get; set; }
+    internal Action<TransferItem>? WhenDone { get; init; }
     /// <summary>What to become once the work in progress has stopped.</summary>
     internal TransferState StopAs { get; set; } = TransferState.Paused;
 
