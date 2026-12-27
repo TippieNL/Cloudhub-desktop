@@ -1,0 +1,18 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="ARM64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/CloudHub.Core/CloudHub.Core.csproj" />
+    <Project Path="src/CloudHub.Desktop/CloudHub.Desktop.csproj">
+      <Platform Solution="*|Any CPU" Project="x64" />
+      <Platform Solution="*|x64" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+    </Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CloudHub.Core.Tests/CloudHub.Core.Tests.csproj" />
+  </Folder>
+</Solution>
