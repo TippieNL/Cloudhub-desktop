@@ -72,6 +72,8 @@ thrown away afterwards:
 - Windows 10. The app is built for it and avoids what it lacks, but it has not run there. The Windows 11
   machine has an ARM processor, which runs the 64-bit Intel version through emulation.
 - Sound. Build machines have no sound card, so music gets as far as its title there and nobody has heard a film.
+- Dragging to and from Explorer itself, which runs with other rights on the build machines. Dragging was
+  tested with another program that uses the same format.
 - A real text message. The code was taken from the test server's log.
 - A server on a phone, and one behind HTTPS with a public certificate.
 - Two screens, and screens with a scale other than 100%.
