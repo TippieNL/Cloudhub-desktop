@@ -7,16 +7,35 @@ on:
 permissions:
   contents: read
 
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
 jobs:
+  core:
+    name: Tests, also against a real CloudHub server
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { repository: TippieNL/Cloudhub-2, path: server-source }
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: '10.0.x' }
+      - name: Start a server that can be thrown away
+        shell: pwsh
+        run: tests/server/start.ps1 -Source server-source
+      - run: dotnet test tests/CloudHub.Core.Tests -c Release
+
   app:
     name: Windows app
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with: { dotnet-version: '10.0.x' }
       - name: Build
         run: dotnet publish src/CloudHub.Desktop -c Release -p:Platform=x64 -o artifacts/app
-      - uses: actions/upload-artifact@v4
-        with: { name: app, path: artifacts/app }
+      - uses: actions/upload-artifact@v5
+        with: { name: app, path: artifacts/app, retention-days: 7 }

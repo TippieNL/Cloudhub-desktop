@@ -1,0 +1,7 @@
+1
+00:00:01,000 --> 00:00:06,000
+We vertrekken om acht uur.
+
+2
+00:00:07,000 --> 00:00:29,000
+Het water is kalm vandaag.

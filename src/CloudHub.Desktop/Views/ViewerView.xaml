@@ -44,7 +44,7 @@
             <Button x:Name="PreviousButton" Width="40" Height="56" Padding="0" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0" Command="{x:Bind ViewModel.PreviousCommand}" Visibility="{x:Bind CanStep(ViewModel.Files, ViewModel.IsText), Mode=OneWay}" ToolTipService.ToolTip="Previous file" AutomationProperties.Name="Previous file"><FontIcon Glyph="&#xE76B;" FontSize="16" /></Button>
             <Button x:Name="NextButton" Width="40" Height="56" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,20,0" Command="{x:Bind ViewModel.NextCommand}" Visibility="{x:Bind CanStep(ViewModel.Files, ViewModel.IsText), Mode=OneWay}" ToolTipService.ToolTip="Next file" AutomationProperties.Name="Next file"><FontIcon Glyph="&#xE76C;" FontSize="16" /></Button>
 
-            <ProgressRing x:Name="Loading" Width="48" Height="48" IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" IsHitTestVisible="False" />
+            <ProgressRing x:Name="LoadingRing" Width="48" Height="48" IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" IsHitTestVisible="False" />
             <Grid x:Name="Trouble" Background="{ThemeResource ViewerBackgroundBrush}" Margin="72,0" Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480" Spacing="12">
                     <FontIcon Glyph="&#xE7BA;" FontSize="44" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />

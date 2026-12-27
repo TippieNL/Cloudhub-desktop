@@ -1,0 +1,12 @@
+1
+00:00:01,000 --> 00:00:06,000
+We leave at eight.
+
+2
+00:00:07,000 --> 00:00:14,000
+The water is calm today,
+and the sun is out.
+
+3
+00:00:15,000 --> 00:00:29,000
+Home before dark.
