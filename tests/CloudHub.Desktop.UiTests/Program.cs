@@ -25,7 +25,7 @@ Directory.CreateDirectory(data);
 new SettingsService(new AppPaths(data, Path.Combine(data, "cache"))).Update(s => s with { DownloadFolder = downloads, CloseToTray = false, Theme = ThemeChoice.Light });
 Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
 
-if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); OrdinaryDesktop(); }
+if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); EndWelcome(); }
 
 var robot = new Robot(shots);
 Process app = null!;
@@ -33,14 +33,15 @@ var results = new List<(string Name, string? Problem, double Seconds)>();
 
 // Where the window came up by itself, before it is put in the place all pictures are taken in.
 var opened = System.Windows.Rect.Empty;
+var asAdministrator = false;
 void Start(params string[] arguments)
 {
-    app = OrdinaryRights.Start(exe, arguments);
+    app = asAdministrator ? Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false })! : OrdinaryRights.Start(exe, arguments);
     robot.Window = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id), new PropertyCondition(AutomationElement.ClassNameProperty, "WinUIDesktopWin32WindowClass"))), "the window", 40);
     Until(() => IsWindowVisible(robot.Window.Current.NativeWindowHandle), "the window to show", 20);
     opened = robot.Window.Current.BoundingRectangle;
     MoveWindow(robot.Window.Current.NativeWindowHandle, 40, 30, 1360, 860, true);
-    SetForegroundWindow(robot.Window.Current.NativeWindowHandle);
+    robot.BringToFront();
 }
 
 void Stop()
@@ -92,6 +93,30 @@ void Folder(string name) { Page("Files"); robot.Press(Wait(() => robot.Try("File
 string Said() => robot.AllText();
 // A second click right after another would count as a double click.
 void Pause() => Thread.Sleep(800);
+// With the window on the left half of the screen, and Explorer on the right.
+void BesideExplorer(string folder, Action<AutomationElement> test)
+{
+    var hwnd = robot.Window.Current.NativeWindowHandle;
+    MoveWindow(hwnd, 0, 0, 900, 900, true);
+    using var explorer = Process.Start("explorer.exe", $"\"{folder}\"");
+    var other = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass")), "Explorer", 30);
+    try
+    {
+        Console.WriteLine($"    rights: {OrdinaryRights.LevelOf(app.Id)} for the app, {OrdinaryRights.LevelOf(other.Current.ProcessId)} for Explorer");
+        MoveWindow(other.Current.NativeWindowHandle, 900, 0, 900, 900, true);
+        Thread.Sleep(2500);
+        SetForegroundWindow(hwnd);
+        Pause();
+        test(other);
+    }
+    finally
+    {
+        try { ((WindowPattern)other.GetCurrentPattern(WindowPattern.Pattern)).Close(); } catch (Exception e) when (e is InvalidOperationException or ElementNotAvailableException) { }
+        Until(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass")) is null, "Explorer to close");
+        MoveWindow(hwnd, 40, 30, 1360, 860, true);
+        robot.BringToFront();
+    }
+}
 void Menu(string row, string item) { robot.Click(robot.Row(row)); robot.Click(robot.Row(row), right: true); robot.Press(Wait(() => Popup(item), "the menu")); }
 int Order(string one, string other) => robot.TryRow(one) is { } a && robot.TryRow(other) is { } b ? a.Current.BoundingRectangle.Y.CompareTo(b.Current.BoundingRectangle.Y) : 0;
 AutomationElement? FileDialog() => AutomationElement.RootElement.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.ClassNameProperty, "#32770"), new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id)));
@@ -291,38 +316,48 @@ Step("A file is dragged into a folder", () =>
     robot.DoubleClick(robot.Row("Inside"));
     robot.Row("Small file.txt");
 });
-Step("A file is dragged out to Explorer, and one dragged in", () =>
+Step("A file is dragged in from Explorer", () =>
 {
     var outside = Directory.CreateDirectory(Path.Combine(work, "Outside")).FullName;
     File.WriteAllText(Path.Combine(outside, "From the PC.txt"), "from the PC");
-    var hwnd = robot.Window.Current.NativeWindowHandle;
-    MoveWindow(hwnd, 0, 0, 900, 900, true);
-    using var explorer = Process.Start("explorer.exe", $"\"{outside}\"");
-    var other = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass")), "Explorer", 30);
-    try
+    BesideExplorer(outside, other =>
     {
-        Console.WriteLine($"    rights: {OrdinaryRights.LevelOf(app.Id)} for the app, {OrdinaryRights.LevelOf(other.Current.ProcessId)} for Explorer");
-        MoveWindow(other.Current.NativeWindowHandle, 900, 0, 900, 900, true);
-        Thread.Sleep(2500);
-        SetForegroundWindow(hwnd);
-        Thread.Sleep(500);
-        var there = other.Current.BoundingRectangle;
-        Pause();
-        robot.Drag(Middle(robot.Row("Small file.txt")), new(there.X + there.Width / 2, there.Y + there.Height * 0.7), () => robot.Screen("Dragging to Explorer"));
-        Until(() => File.Exists(Path.Combine(outside, "Small file.txt")), "the file in the folder of Explorer", 20);
-        Until(() => { try { return File.ReadAllText(Path.Combine(outside, "Small file.txt")) == "small"; } catch (IOException) { return false; } }, "its contents");
-
-        var file = Wait(() => other.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem), new PropertyCondition(AutomationElement.NameProperty, "From the PC.txt")))
-            ?? other.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem), new PropertyCondition(AutomationElement.NameProperty, "From the PC"))), "the file in Explorer");
+        AutomationElement? Item(string name) => other.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem), new PropertyCondition(AutomationElement.NameProperty, name)));
+        var file = Wait(() => Item("From the PC.txt") ?? Item("From the PC"), "the file in Explorer");
         var list = robot.Window.Current.BoundingRectangle;
         robot.Drag(Middle(file), new(list.X + list.Width / 2, list.Y + list.Height * 0.7), () => robot.Screen("Dragging from Explorer"));
         robot.Row("From the PC.txt", 20);
-    }
+    });
+});
+Step("A file is dragged out to Explorer", () =>
+{
+    var target = Directory.CreateDirectory(Path.Combine(work, "Target")).FullName;
+    void Out() => BesideExplorer(target, other =>
+    {
+        var there = other.Current.BoundingRectangle;
+        robot.Drag(Middle(robot.Row("Notes.md")), new(there.X + there.Width / 2, there.Y + there.Height * 0.7), () => robot.Screen("Dragging to Explorer"));
+        Until(() => { try { return new FileInfo(Path.Combine(target, "Notes.md")) is { Exists: true, Length: 116 }; } catch (IOException) { return false; } }, "the whole file in the folder of Explorer", 20);
+    });
+    if (!Environment.IsPrivilegedProcess) { Folder("Documents"); Out(); return; }
+    // Explorer has the rights of an administrator on a build machine, and Windows lets nothing be dragged to it from a
+    // program with less. So this one time a second app with the same rights does it.
+    var (first, window) = (app, robot.Window);
+    ShowWindow(window.Current.NativeWindowHandle, 6);
+    var other = Directory.CreateDirectory(Path.Combine(work, "data of the second")).FullName;
+    new SettingsService(new AppPaths(other, Path.Combine(other, "cache"))).Update(s => s with { CloseToTray = false, Theme = ThemeChoice.Light });
+    Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", other);
+    asAdministrator = true;
+    try { Start(); SignIn(url, "admin", "smoke-test-pass-123"); robot.Find("AccountButton", 30); Folder("Documents"); Out(); }
     finally
     {
-        try { ((WindowPattern)other.GetCurrentPattern(WindowPattern.Pattern)).Close(); } catch (Exception e) when (e is InvalidOperationException or ElementNotAvailableException) { }
-        MoveWindow(hwnd, 40, 30, 1360, 860, true);
-        SetForegroundWindow(hwnd);
+        try { Stop(); }
+        finally
+        {
+            (app, robot.Window, asAdministrator) = (first, window, false);
+            Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
+            ShowWindow(window.Current.NativeWindowHandle, 9);
+            robot.BringToFront();
+        }
     }
 });
 Step("Deleting asks first, and the trash gives it back", () =>

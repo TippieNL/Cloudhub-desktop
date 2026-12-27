@@ -186,29 +186,33 @@ public sealed class Robot(string shots)
     }
 
     /// <summary>
-    /// A desktop like that of any PC. On a build machine Explorer runs as administrator, and Windows lets nothing be
-    /// dragged to it from ordinary programs; and a new Windows 11 covers everything with questions about privacy that
-    /// nobody answers. Only for such a machine, which is thrown away afterwards.
+    /// A new Windows 11 covers everything with questions about privacy, and on a build machine nobody answers them. Only
+    /// for such a machine, which is thrown away afterwards.
     /// </summary>
-    public static void OrdinaryDesktop()
+    public static void EndWelcome()
     {
-        if (!Environment.IsPrivilegedProcess) return;
-        using (var questions = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Policies\Microsoft\Windows\OOBE")) questions.SetValue("DisablePrivacyExperience", 1);
-        // Or Windows starts Explorer again by itself, as administrator.
-        using (var shell = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon")) shell.SetValue("AutoRestartShell", 0);
-        foreach (var process in Process.GetProcesses().Where(p => p.ProcessName is "explorer" or "WWAHost"))
-            try { process.Kill(); process.WaitForExit(5000); } catch (Exception e) when (e is Win32Exception or InvalidOperationException) { Console.WriteLine($"  {process.ProcessName}: {e.Message}"); }
-        Thread.Sleep(1000);
-        using var explorer = OrdinaryRights.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"));
-        Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_TrayWnd")), "the taskbar", 40);
-        Thread.Sleep(4000);
-        // The Start menu may have opened, and would take what is typed.
-        Send((ushort)Keys.Escape, '\0', 0);
-        Send((ushort)Keys.Escape, '\0', 2);
-        Thread.Sleep(500);
-        foreach (var w in AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>())
-            try { Console.WriteLine($"  window “{w.Current.Name}” {w.Current.ClassName} of {Process.GetProcessById(w.Current.ProcessId).ProcessName}, rights {OrdinaryRights.LevelOf(w.Current.ProcessId)}"); }
-            catch (Exception e) when (e is Win32Exception or ArgumentException or ElementNotAvailableException) { Console.WriteLine($"  a window: {e.Message}"); }
+        var cover = new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_OOBEProxy");
+        for (var i = 0; i < 10 && AutomationElement.RootElement.FindFirst(TreeScope.Children, cover) is not null; i++)
+        {
+            foreach (var process in Process.GetProcessesByName("WWAHost"))
+                try { process.Kill(); } catch (Exception e) when (e is Win32Exception or InvalidOperationException) { Console.WriteLine($"  {e.Message}"); }
+            // Afterwards the Start menu opens.
+            Thread.Sleep(3000);
+        }
+    }
+
+    /// <summary>In front of everything, so that it gets what is typed. The Start menu for one gives way only to Escape.</summary>
+    public void BringToFront()
+    {
+        var window = Window.Current.NativeWindowHandle;
+        for (var i = 0; i < 20; i++)
+        {
+            SetForegroundWindow(window);
+            Thread.Sleep(200);
+            if (GetForegroundWindow() == window) return;
+            Key(Keys.Escape);
+        }
+        Console.WriteLine("    The window doesn't come to the front.");
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct Input { public uint Kind; public InputUnion Data; }
@@ -218,6 +222,7 @@ public sealed class Robot(string shots)
     [DllImport("user32", SetLastError = true)] private static extern uint SendInput(uint count, Input[] inputs, int size);
     [DllImport("user32")] private static extern int GetSystemMetrics(int index);
     [DllImport("user32")] public static extern bool SetForegroundWindow(nint window);
+    [DllImport("user32")] private static extern nint GetForegroundWindow();
     [DllImport("user32")] public static extern bool ShowWindow(nint window, int how);
     [DllImport("user32")] public static extern bool MoveWindow(nint window, int x, int y, int width, int height, bool repaint);
     [DllImport("user32")] public static extern bool IsWindowVisible(nint window);
