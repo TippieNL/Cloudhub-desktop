@@ -48,6 +48,7 @@ With "Stay signed in" your password is kept in the Windows Credential Manager, n
 | Interrupted downloads | Pictures, film, music, PDF and text continue where they stopped. Other files start again, because the server can't send part of them |
 | Recent files | What you opened with this app on this PC. The server keeps no such list |
 | Viewers | Can't make share links: the server refuses it |
+| Run as administrator | Dragging into the app doesn't work then, a limit of WinUI. Copy and paste does |
 | Folders | Can be dropped into the app and downloaded, but not dragged out to Explorer |
 
 What the server supports in detail: [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md).

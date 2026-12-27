@@ -185,20 +185,21 @@ public sealed class Robot(string shots)
         Console.WriteLine($"This screen can't show {width} × {height}.");
     }
 
-    /// <summary>A new Windows 11 puts a screen of questions over everything. For a build machine that is thrown away; whoever works at a PC answers them alone.</summary>
-    public static void PassWelcome()
+    /// <summary>
+    /// A new Windows 11 covers everything with questions about privacy, and the build machine never answers them. Only
+    /// for such a machine, which is thrown away afterwards.
+    /// </summary>
+    public static void EndWelcome()
     {
-        var button = new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button), new PropertyCondition(AutomationElement.IsEnabledProperty, true),
-            new OrCondition(new PropertyCondition(AutomationElement.NameProperty, "Next"), new PropertyCondition(AutomationElement.NameProperty, "Accept")));
-        for (var i = 0; i < 12; i++)
+        var cover = new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_OOBEProxy");
+        for (var i = 0; i < 10 && AutomationElement.RootElement.FindFirst(TreeScope.Children, cover) is not null; i++)
         {
-            var windows = AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().ToList();
-            if (i == 0) foreach (var w in windows) Console.WriteLine($"  window “{w.Current.Name}” {w.Current.ClassName} of {Process.GetProcessById(w.Current.ProcessId).ProcessName}");
-            if (windows.Select(w => w.FindFirst(TreeScope.Descendants, button)).FirstOrDefault(b => b is not null) is not { } found) return;
-            Console.WriteLine($"  pressed “{found.Current.Name}”");
-            if (found.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke)) ((InvokePattern)invoke).Invoke();
-            Thread.Sleep(2000);
+            foreach (var process in Process.GetProcesses().Where(p => p.ProcessName is "WWAHost" or "CloudExperienceHost" || p.ProcessName.Contains("OOBE", StringComparison.OrdinalIgnoreCase)))
+                try { Console.WriteLine($"  ends {process.ProcessName}"); process.Kill(); } catch (Exception e) when (e is Win32Exception or InvalidOperationException) { Console.WriteLine($"  {e.Message}"); }
+            Thread.Sleep(1500);
         }
+        foreach (var w in AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>())
+            Console.WriteLine($"  window “{w.Current.Name}” {w.Current.ClassName} of {Process.GetProcessById(w.Current.ProcessId).ProcessName}");
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct Input { public uint Kind; public InputUnion Data; }

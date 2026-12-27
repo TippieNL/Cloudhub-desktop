@@ -261,6 +261,13 @@ public sealed partial class BrowserPage : Page, IRefreshable
             _ = DragOut.RunAsync(rows);
             return;
         }
+        if (Environment.IsPrivilegedProcess)
+        {
+            // WinUI fails at this when it runs as administrator: github.com/microsoft/microsoft-ui-xaml/issues/7690
+            e.Cancel = true;
+            App.Get<INotices>().Show("Folders can't be dragged while CloudHub Desktop runs as administrator. Use cut and paste, or start it normally.", NoticeKind.Warning);
+            return;
+        }
         e.Data.Properties[DragOut.RowsFormat] = string.Join('\n', rows.Select(r => r.Path));
         e.Data.RequestedOperation = DataPackageOperation.Copy | DataPackageOperation.Move;
     }

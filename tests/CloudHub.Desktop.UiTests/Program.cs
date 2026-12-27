@@ -25,7 +25,7 @@ Directory.CreateDirectory(data);
 new SettingsService(new AppPaths(data, Path.Combine(data, "cache"))).Update(s => s with { DownloadFolder = downloads, CloseToTray = false, Theme = ThemeChoice.Light });
 Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
 
-if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); PassWelcome(); }
+if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); EndWelcome(); }
 
 var robot = new Robot(shots);
 Process app = null!;
@@ -35,7 +35,7 @@ var results = new List<(string Name, string? Problem, double Seconds)>();
 var opened = System.Windows.Rect.Empty;
 void Start(params string[] arguments)
 {
-    app = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false })!;
+    app = OrdinaryRights.Start(exe, arguments);
     robot.Window = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id), new PropertyCondition(AutomationElement.ClassNameProperty, "WinUIDesktopWin32WindowClass"))), "the window", 40);
     Until(() => IsWindowVisible(robot.Window.Current.NativeWindowHandle), "the window to show", 20);
     opened = robot.Window.Current.BoundingRectangle;
@@ -293,6 +293,7 @@ Step("A file is dragged out to Explorer, and one dragged in", () =>
     var other = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass")), "Explorer", 30);
     try
     {
+        Console.WriteLine($"    rights: {OrdinaryRights.LevelOf(app.Id)} for the app, {OrdinaryRights.LevelOf(other.Current.ProcessId)} for Explorer");
         MoveWindow(other.Current.NativeWindowHandle, 900, 0, 900, 900, true);
         Thread.Sleep(2500);
         SetForegroundWindow(hwnd);
@@ -570,7 +571,7 @@ Step("Closing the window can leave it beside the clock", () =>
     robot.Screen("Beside the clock");
     if (app.HasExited) throw new ExpectationException("It closed for real.");
     // Starting it again brings the same window back.
-    using var second = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false })!;
+    using var second = OrdinaryRights.Start(exe);
     Until(() => IsWindowVisible(hwnd), "the window to come back", 20);
     if (!second.WaitForExit(10000)) throw new ExpectationException("A second one is running.");
     SetForegroundWindow(hwnd);
