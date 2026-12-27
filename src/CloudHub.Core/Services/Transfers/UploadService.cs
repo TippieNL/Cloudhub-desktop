@@ -184,9 +184,9 @@ public sealed partial class UploadService(IApiService api, IFileService files, R
     {
         if (item.Session is not { } id) return;
         item.Session = null;
-        // Left alone, the server drops it after a day.
         try { await api.SendAsync<JsonElement>(HttpMethod.Delete, "/api/uploads/cancel", new { id }).ConfigureAwait(false); }
-        catch (Exception e) when (e is CloudHubException or InvalidOperationException) { }
+        // Left alone, the server drops it after its upload_abandon_hours.
+        catch (Exception e) when (e is CloudHubException or InvalidOperationException) { item.Error = "The server didn't answer and removes the part it has by itself, later"; }
     }
 
     /// <summary>Part of a file as a request body, read while it is sent.</summary>

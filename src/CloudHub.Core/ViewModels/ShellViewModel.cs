@@ -120,7 +120,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private async Task MeasureAsync()
     {
         try { if (_auth.State == SignInState.SignedIn) StorageText = StorageMeter.Of(await _storage.MineAsync()).Text; }
-        catch (CloudHubException) { }
+        // Not worth a message of its own every time, but an old figure would be wrong.
+        catch (CloudHubException) { StorageText = "Storage unknown"; }
     }
 
     [RelayCommand]

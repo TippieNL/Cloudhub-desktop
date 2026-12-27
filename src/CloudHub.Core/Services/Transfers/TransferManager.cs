@@ -395,6 +395,7 @@ public sealed class TransferManager : ITransferManager
         else if (_auth.State == SignInState.SignedIn && _auth.Profile?.Id == item.ProfileId) await _uploads.AbandonAsync(item).ConfigureAwait(false);
         else item.Session = null;
         item.Report(0);
+        _ui.Post(Publish);
     }
 
     private void CloseBatch()

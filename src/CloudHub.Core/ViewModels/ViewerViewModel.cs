@@ -142,16 +142,15 @@ public sealed partial class ViewerViewModel(IPreviewService previews, IFavorites
     public async Task LoadSubtitlesAsync()
     {
         var closing = Closing;
-        try
+        // A film without its subtitles is still a film: it plays, with a message.
+        await actions.TryAsync(async () =>
         {
             var tracks = await previews.SubtitlesAsync(Current!, closing);
             closing.ThrowIfCancellationRequested();
             Subtitles = tracks;
             if (settings.Current.SubtitleLanguage is { } wanted && (tracks.FirstOrDefault(t => t.Language == wanted && !t.Forced) ?? tracks.FirstOrDefault(t => t.Language == wanted)) is { } track)
                 await ChooseSubtitleAsync(track, remember: false);
-        }
-        // A film without its subtitles is still a film.
-        catch (Exception e) when (e is CloudHubException or OperationCanceledException) { }
+        });
     }
 
     public async Task ChooseSubtitleAsync(SubtitleTrack? track, bool remember = true)

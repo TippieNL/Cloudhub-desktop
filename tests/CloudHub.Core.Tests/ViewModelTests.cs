@@ -382,6 +382,33 @@ public class ViewModelTests
     }
 
     [Fact]
+    public async Task A_film_whose_subtitles_fail_says_so()
+    {
+        using var p = await New("/a.mp4").EnterAsync();
+        await p.Browser.OpenRowAsync(p.Browser.Items.Single());
+        p.Rig.Server.Fault = r => r.Route == "/api/files/subtitles" ? throw new HttpRequestException("away") : null;
+        var viewer = p.Get<ViewerViewModel>();
+        await viewer.LoadSubtitlesAsync();
+        Assert.Single(p.Notices);
+        Assert.False(viewer.HasSubtitles || viewer.HasError);
+    }
+
+    [Fact]
+    public async Task Storage_that_cannot_be_read_is_not_shown_as_it_was()
+    {
+        using var p = New("/a.txt");
+        var away = false;
+        p.Rig.Server.Fault = r => r.Route != "/api/storage/me" ? null : away ? throw new HttpRequestException("away") : FakeCloudHub.Json(new { usedBytes = 50, quotaBytes = 100 });
+        await p.EnterAsync();
+        var shell = p.Get<ShellViewModel>();
+        await Rig.Until(() => shell.StorageText.StartsWith("50 bytes of 100"), "the storage");
+        away = true;
+        // Read again after every upload.
+        await p.Get<ITransferManager>().UploadAsync([p.Rig.LocalFile("b.txt", [1])], "/");
+        await Rig.Until(() => shell.StorageText == "Storage unknown", "the change");
+    }
+
+    [Fact]
     public async Task Favorites_show_in_the_folder_and_on_their_page()
     {
         using var p = await New("/a.txt", "/b.txt").EnterAsync();

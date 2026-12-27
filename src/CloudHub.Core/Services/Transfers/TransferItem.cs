@@ -107,7 +107,7 @@ public sealed class TransferItem(TransferRecord record) : ObservableObject
         TransferState.Paused => $"Paused at {Percent:0}%",
         TransferState.Held => Note ?? "Continues after you sign in",
         TransferState.Completed => $"{(IsUpload ? "Uploaded" : "Downloaded")} · {Format.Bytes(Size)}",
-        TransferState.Cancelled => "Cancelled",
+        TransferState.Cancelled => Error is null ? "Cancelled" : $"Cancelled · {Error}",
         _ => Error ?? "Failed",
     };
 

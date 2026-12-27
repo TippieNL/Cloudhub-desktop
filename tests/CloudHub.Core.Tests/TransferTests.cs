@@ -175,7 +175,19 @@ public class TransferTests
         await Rig.Until(() => rig.Server.Count("/api/uploads/cancel") == 1, "the cancel");
         Assert.Empty(rig.Server.Uploads);
         Assert.Empty(rig.Server.Files);
-        Assert.Equal(TransferState.Cancelled, rig.Transfers.Items[0].State);
+        Assert.Equal((TransferState.Cancelled, "Cancelled"), (rig.Transfers.Items[0].State, rig.Transfers.Items[0].Status));
+    }
+
+    [Fact]
+    public async Task Cancelling_tells_when_the_server_could_not_be_told()
+    {
+        using var rig = await new Rig().SignInAsync();
+        rig.Server.ChunkBytes = 50_000;
+        rig.Server.Fault = r => r.Route == "/api/uploads/cancel" ? throw new HttpRequestException("away") : null;
+        var chunks = 0;
+        rig.Server.After = (r, a) => { if (r.Route == "/api/uploads/chunk" && ++chunks == 3) rig.Transfers.CancelAll(); return a; };
+        await rig.Transfers.UploadAsync([rig.LocalFile("a.bin", Rig.Noise(3_000_000))], "/");
+        await Rig.Until(() => rig.Transfers.Items[0].Status.StartsWith("Cancelled · The server"), "the message");
     }
 
     [Fact]
