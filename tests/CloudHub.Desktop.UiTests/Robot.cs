@@ -45,10 +45,11 @@ public sealed class Robot(string shots)
         bool InSight() { var (it, all) = (e.Current.BoundingRectangle, Window.Current.BoundingRectangle); return !e.Current.IsOffscreen && it.Top > all.Top + 60 && it.Bottom < all.Bottom - 60; }
         if (InSight()) return e;
         // As somebody without a mouse gets there, and otherwise with the wheel.
-        for (var i = 0; i < 40 && AutomationElement.FocusedElement.Current.AutomationId != id; i++) Key(Keys.Tab);
+        var passed = new List<string>();
+        for (var i = 0; i < 40 && AutomationElement.FocusedElement.Current is var on && on.AutomationId != id; i++) { passed.Add($"{on.AutomationId}/{on.Name}"); Key(Keys.Tab); }
         Thread.Sleep(500);
         if (InSight()) return e;
-        Console.WriteLine($"    the Tab key doesn't bring “{id}” into sight");
+        Console.WriteLine($"    the Tab key doesn't bring “{id}” into sight: {string.Join(" > ", passed)}");
         var window = Window.Current.BoundingRectangle;
         MoveTo(new(window.X + window.Width * 0.6, window.Y + window.Height * 0.5));
         for (var i = 0; i < 30 && !InSight(); i++) { Wheel(i < 15 ? -2 : 2); Thread.Sleep(400); }
@@ -254,7 +255,14 @@ public sealed class Robot(string shots)
             .LastOrDefault(b => b.Current.Name.Contains("CloudHub Desktop")), "the button on the taskbar").Current.BoundingRectangle;
     }
 
-    public static System.Drawing.Color[] Colours(System.Windows.Rect area)
+    /// <summary>The strip under the icon, where the progress is. Asked for anew each time: the button moves when others come and go.</summary>
+    public static System.Drawing.Color[] Progress()
+    {
+        var button = TaskbarButton();
+        return Colours(new(button.X, button.Bottom - 10, button.Width, 10));
+    }
+
+    private static System.Drawing.Color[] Colours(System.Windows.Rect area)
     {
         using var picture = new System.Drawing.Bitmap((int)area.Width, (int)area.Height);
         using (var g = System.Drawing.Graphics.FromImage(picture)) g.CopyFromScreen((int)area.X, (int)area.Y, 0, 0, picture.Size);

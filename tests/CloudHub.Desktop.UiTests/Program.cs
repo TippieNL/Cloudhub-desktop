@@ -26,6 +26,7 @@ var (data, downloads, local) = (Path.Combine(work, "data"), Directory.CreateDire
 Directory.CreateDirectory(data);
 new SettingsService(new AppPaths(data, Path.Combine(data, "cache"))).Update(s => s with { DownloadFolder = downloads, CloseToTray = false, Theme = ThemeChoice.Light });
 Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
+Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_TRACE", Path.Combine(work, "trace.log"));
 
 if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); EndWelcome(); KeepTerminalsAway(); }
 
@@ -76,7 +77,8 @@ void Step(string name, Action test, bool essential = false)
         problem = $"The app ended by itself, with code {app.ExitCode:X8}. {problem}";
         Thread.Sleep(3000);
         using var log = new EventLog("Application");
-        foreach (var entry in log.Entries.Cast<EventLogEntry>().Where(e => e.TimeGenerated > DateTime.Now.AddMinutes(-2) && (e.Source is ".NET Runtime" or "Application Error")).TakeLast(3)) Console.WriteLine($"    {entry.Source}: {entry.Message}");
+        foreach (var entry in log.Entries.Cast<EventLogEntry>().Where(e => e.TimeGenerated > DateTime.Now.AddMinutes(-2) && (e.Source is ".NET Runtime" or "Application Error")).TakeLast(3)) Console.WriteLine($"    {entry.TimeGenerated:HH:mm:ss} {entry.Source}: {entry.Message}");
+        if (File.Exists(Path.Combine(work, "trace.log"))) Console.WriteLine($"    TRACE\n{string.Join('\n', File.ReadLines(Path.Combine(work, "trace.log")).TakeLast(150))}\n    END OF TRACE");
     }
     hopeless = essential && problem is not null;
     results.Add((name, problem, watch.Elapsed.TotalSeconds));
@@ -505,20 +507,19 @@ Step("The taskbar shows how far a transfer is", () => WithTheRightsOfExplorer(()
     using (var file = File.Create(film)) file.SetLength(500L << 20);
     Folder("Documents");
     PutOnClipboard(film);
-    var button = TaskbarButton();
-    var before = Colours(button);
+    var before = Progress();
     robot.Key(Keys.V, control: true);
     robot.Press("TransfersButton");
     robot.Row("Taskbar film.bin");
     Until(() => PercentDone() >= 50, "50%", 90);
-    var during = Colours(button);
+    var during = Progress();
     robot.Screen("Progress on the taskbar");
     robot.Press("PauseAll");
     Until(() => Said().Contains("Paused"), "the pause");
     robot.Press("Cancel");
     Until(() => Said().Contains("Cancelled"), "the end of it");
     Thread.Sleep(1500);
-    var after = Colours(button);
+    var after = Progress();
     Console.WriteLine($"    pixels of the button that changed: {Different(before, during)} while it ran, {Different(before, after)} afterwards");
     if (Different(before, during) < 30) throw new ExpectationException("The taskbar button looks as it did without a transfer.");
     if (Different(before, after) > Different(before, during) / 2) throw new ExpectationException("The taskbar button keeps showing progress.");
@@ -578,6 +579,7 @@ Step("A folder of 3000 files opens and scrolls without waiting", () =>
     Until(() => robot.TextOf("CountsText").Contains('3'), "the count");
     Console.WriteLine($"    first rows after {watch.ElapsedMilliseconds} ms (including 200 ms of the click)");
     MoveTo(Middle(robot.Find("FileList")));
+    Until(() => AutomationElement.FocusedElement.Current.ControlType == ControlType.ListItem, "the keyboard to be in the new list", 5);
     watch.Restart();
     for (var i = 0; i < 40; i++) { Wheel(-5); Thread.Sleep(15); }
     robot.Find("CountsText");
@@ -667,6 +669,7 @@ Step("Closing the window can leave it beside the clock", () =>
     robot.Screen("Beside the clock");
     if (app.HasExited) throw new ExpectationException("It closed for real.");
     // Starting it again brings the same window back.
+    Console.WriteLine($"    {DateTime.Now:HH:mm:ss.fff} a second start");
     using var second = OrdinaryRights.Start(exe);
     Until(() => IsWindowVisible(hwnd), "the window to come back", 20);
     if (!second.WaitForExit(10000)) throw new ExpectationException("A second one is running.");

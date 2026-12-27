@@ -41,7 +41,7 @@ public sealed partial class BrowserPage : Page, IRefreshable
             if (e.PropertyName is nameof(BrowserViewModel.ShowContent)) UpdateLists();
             // Before the rows of the old folder go, and the focus with them.
             if (e.PropertyName is nameof(BrowserViewModel.Path)) _keepFocus = XamlRoot is not null && IsInList(FocusManager.GetFocusedElement(XamlRoot));
-            if (e.PropertyName is nameof(BrowserViewModel.Path) or nameof(BrowserViewModel.ShowContent)) DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, KeepFocus);
+            if (e.PropertyName is nameof(BrowserViewModel.Path) or nameof(BrowserViewModel.ShowContent)) DispatcherQueue.Run(KeepFocus, Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
         };
         ViewModel.Reveal += Reveal;
         ShowView();
@@ -61,8 +61,10 @@ public sealed partial class BrowserPage : Page, IRefreshable
     private void KeepFocus()
     {
         if (!_keepFocus || !ViewModel.ShowContent || XamlRoot is null) return;
-        _keepFocus = false;
-        if (FocusManager.GetFocusedElement(XamlRoot) is var now && now is not TextBox && !IsInList(now)) FocusList();
+        if (FocusManager.GetFocusedElement(XamlRoot) is var now && (now is TextBox || IsInList(now))) { _keepFocus = false; return; }
+        // A list without rows doesn't take it, and those of a large folder come a moment later.
+        Files.UpdateLayout();
+        _keepFocus = !Files.Focus(FocusState.Programmatic);
     }
 
     // ---- Looks ----
@@ -108,6 +110,7 @@ public sealed partial class BrowserPage : Page, IRefreshable
         if (args.InRecycleQueue || args.Item is not FileRow row) return;
         if (args.Phase == 0) args.RegisterUpdateCallback(1, OnContainerChanging);
         else row.ShowThumbnail();
+        if (_keepFocus && args.Phase == 1) DispatcherQueue.Run(KeepFocus);
     }
 
     // ---- Selection ----
@@ -123,7 +126,7 @@ public sealed partial class BrowserPage : Page, IRefreshable
         if (e.Action != NotifyCollectionChangedAction.Reset || _restoring) return;
         _restoring = true;
         var selected = ViewModel.Selection;
-        DispatcherQueue.TryEnqueue(() => Restore(selected));
+        DispatcherQueue.Run(() => Restore(selected));
     }
 
     private void Restore(IReadOnlyList<FileRow> selected)
@@ -136,14 +139,14 @@ public sealed partial class BrowserPage : Page, IRefreshable
         ViewModel.Selection = [.. Files.SelectedItems.OfType<FileRow>()];
     }
 
-    private void Reveal(FileRow row) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    private void Reveal(FileRow row) => DispatcherQueue.Run(() =>
     {
         if (!ViewModel.Items.Contains(row)) return;
         Files.SelectedItem = row;
         Files.UpdateLayout();
         Files.ScrollIntoView(row, ScrollIntoViewAlignment.Default);
         if (FocusManager.GetFocusedElement(XamlRoot) is not TextBox) (Files.ContainerFromItem(row) as Control)?.Focus(FocusState.Programmatic);
-    });
+    }, Microsoft.UI.Dispatching.DispatcherQueuePriority.Low);
 
     private void OnSelectAll(object sender, RoutedEventArgs e) => Files.SelectAll();
 

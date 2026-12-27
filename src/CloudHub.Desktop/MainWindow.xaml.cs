@@ -60,9 +60,9 @@ public sealed partial class MainWindow : Window
         _tray.Exit += Exit;
         _tray.PauseAll += _transfers.PauseAll;
         _tray.ResumeAll += _transfers.ResumeAll;
-        App.Get<INotificationService>().Clicked += about => DispatcherQueue.TryEnqueue(() => OnNotificationClicked(about));
+        App.Get<INotificationService>().Clicked += about => DispatcherQueue.Run(() => OnNotificationClicked(about));
 
-        _settings.Changed += _ => DispatcherQueue.TryEnqueue(OnSettingsChanged);
+        _settings.Changed += _ => DispatcherQueue.Run(OnSettingsChanged);
         Shell.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ShellViewModel.State)) OnStateChanged(); };
         Shell.Entered += () => { _visited.Clear(); Viewer.Close(); ShowPage(_settings.Current.ReopenLastFolder ? PageKey.Files : PageKey.Home, remember: false); };
         Viewer.Closed += OnViewerClosed;

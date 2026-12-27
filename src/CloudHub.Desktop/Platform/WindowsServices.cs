@@ -74,7 +74,7 @@ internal sealed class Connectivity : IConnectivity
 
 internal sealed class UiDispatcher(DispatcherQueue queue) : IUiDispatcher
 {
-    public void Post(Action action) => queue.TryEnqueue(() => action());
+    public void Post(Action action) => queue.Run(action);
 }
 
 /// <summary>The clipboard, Explorer, and starting with Windows.</summary>

@@ -56,7 +56,7 @@ public sealed partial class MediaPane : UserControl, IPane
         var item = new MediaPlaybackItem(MediaSource.CreateFromStream(new RangedStream(viewer.OpenFile(), FileTypes.MediaType(entry.Name), e => _broken = e), FileTypes.MediaType(entry.Name)));
         (_player, _item) = (player, item);
         // These come from the player's own threads, and may come after the next file was opened.
-        void When(Action action) => DispatcherQueue.TryEnqueue(() => { if (_player == player) action(); });
+        void When(Action action) => DispatcherQueue.Run(() => { if (_player == player) action(); });
         player.MediaOpened += (_, _) => When(OnOpened);
         player.MediaFailed += (_, args) => { var (error, code) = (args.Error, args.ExtendedErrorCode); When(() => OnFailed(error, code)); };
         player.MediaEnded += (_, _) => When(OnEnded);

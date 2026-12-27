@@ -15,9 +15,9 @@ public sealed partial class SignInView : UserControl
         InitializeComponent();
         ViewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(SignInViewModel.NeedsCode)) DispatcherQueue.TryEnqueue(FocusFirst);
+            if (e.PropertyName == nameof(SignInViewModel.NeedsCode)) DispatcherQueue.Run(FocusFirst);
             // The box is off while signing in, which takes the focus away.
-            if (e.PropertyName == nameof(SignInViewModel.IsBusy) && !ViewModel.IsBusy) DispatcherQueue.TryEnqueue(FocusFirst);
+            if (e.PropertyName == nameof(SignInViewModel.IsBusy) && !ViewModel.IsBusy) DispatcherQueue.Run(FocusFirst);
         };
     }
 

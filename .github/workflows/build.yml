@@ -53,9 +53,19 @@ jobs:
         shell: pwsh
         # In one step: on Windows the server ends together with the step that started it.
         run: |
+          # EXPERIMENT: what a crash was about.
+          $dumps = "$env:RUNNER_TEMP\dumps"; New-Item $dumps -ItemType Directory | Out-Null
+          $key = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\CloudHubDesktop.exe"
+          New-Item $key -Force | Out-Null; Set-ItemProperty $key DumpFolder $dumps; Set-ItemProperty $key DumpType 2 -Type DWord
+          icacls $dumps /grant "Everyone:(OI)(CI)F" | Out-Null
           tests/server/start.ps1 -Source server-source
           dotnet run --no-build --project tests/CloudHub.Desktop.UiTests -c Release -- artifacts/app/CloudHubDesktop.exe artifacts/pictures
           $failed = $LASTEXITCODE
+          $cdb = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers" -Recurse -Filter cdb.exe -ErrorAction Ignore | Where-Object FullName -match '\\x64\\' | Select-Object -First 1
+          Get-ChildItem $dumps | Select-Object -First 2 | ForEach-Object {
+            "DUMP $($_.Name) $($_.Length) with $($cdb.FullName)"
+            if ($cdb) { & $cdb.FullName -z $_.FullName -y "srv*$env:RUNNER_TEMP\symbols*https://msdl.microsoft.com/download/symbols" -c "!analyze -v; .ecxr; kn 60; q" | Select-Object -Last 260 }
+            "END OF DUMP" }
           if ($failed) { Get-Content "$env:TEMP/cloudhub-test-server/logs/web*.err" -Tail 15; tests/server/start.ps1 -Stop; exit $failed }
           tests/server/start.ps1 -Stop
       - uses: actions/upload-artifact@v5
