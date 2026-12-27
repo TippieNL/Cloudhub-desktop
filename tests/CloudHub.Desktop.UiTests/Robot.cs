@@ -236,7 +236,7 @@ public sealed class Robot(string shots)
                 if (told) continue;
                 told = true;
                 Console.WriteLine("    A terminal came up, and was minimized. What runs in it, and who started it:");
-                Console.WriteLine(Ask("$all = Get-CimInstance Win32_Process; foreach ($p in $all | Where-Object Name -match '^wsl') { while ($p) { \"      $($p.ProcessId) $($p.Name) $($p.CommandLine)\"; $p = $all | Where-Object ProcessId -eq $p.ParentProcessId | Select-Object -First 1 } }"));
+                Console.WriteLine(Ask("$all = Get-CimInstance Win32_Process; foreach ($p in $all | Where-Object Name -match '^wsl|Terminal|OpenConsole|systray') { while ($p) { \"      $($p.ProcessId) $($p.Name) $($p.CommandLine)\"; $p = $all | Where-Object ProcessId -eq $p.ParentProcessId | Select-Object -First 1 } }"));
             }
         }) { IsBackground = true }.Start();
     }
@@ -256,19 +256,21 @@ public sealed class Robot(string shots)
     }
 
     /// <summary>The icon of the app beside the clock, where Windows first puts it: under the arrow.</summary>
-    public static AutomationElement TrayIcon()
+    public AutomationElement TrayIcon()
     {
         static AutomationElement? Under(AutomationElement parent) => parent.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>()
             .FirstOrDefault(b => b.Current.Name.StartsWith("CloudHub Desktop") && b.Current.AutomationId.Contains("NotifyItem"));
         var bar = AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_TrayWnd"));
         var arrow = bar.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>().First(b => b.Current.Name.Contains("Hidden Icons", StringComparison.OrdinalIgnoreCase));
-        ((InvokePattern)arrow.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-        Thread.Sleep(800);
+        Click(arrow);
+        Thread.Sleep(1000);
         AutomationElement? Overflow() => AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().FirstOrDefault(w => w.Current.ClassName.Contains("Overflow"));
         try { return Wait(() => Under(bar) ?? (Overflow() is { } o ? Under(o) : null), "the icon beside the clock", 8); }
         catch (ExpectationException)
         {
             Console.WriteLine($"    under the arrow: {(Overflow() is { } o ? string.Join(" | ", o.FindAll(TreeScope.Descendants, Condition.TrueCondition).Cast<AutomationElement>().Select(e => $"{e.Current.ControlType.ProgrammaticName} {e.Current.AutomationId} “{e.Current.Name}”")) : "nothing")}");
+            Console.WriteLine($"    windows: {string.Join(" | ", AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition).Cast<AutomationElement>().Select(w => $"{w.Current.ClassName} “{w.Current.Name}”"))}");
+            Screen("The icon is not there");
             throw;
         }
     }

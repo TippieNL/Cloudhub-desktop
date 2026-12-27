@@ -11,7 +11,6 @@ using CloudHub.Desktop.Platform;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using Microsoft.Windows.AppLifecycle;
 
 namespace CloudHub.Desktop;
 
@@ -91,7 +90,7 @@ public partial class App : Application
         Window = new MainWindow();
         Window.Start(hidden: background || Get<ISettingsService>().Current.StartMinimized);
         // Started a second time: the window that is there comes forward.
-        AppInstance.GetCurrent().Activated += (_, _) => queue.Run(() => Window?.BringToFront());
+        Program.OnOpen(() => queue.Run(() => Window.BringToFront()));
         Program.OnQuit(() => queue.Run(() => Window.Exit()));
     }
 
@@ -119,7 +118,9 @@ public partial class App : Application
 public static class Program
 {
     private static readonly string Key = "CloudHub-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(App.Paths.DataFolder.ToLowerInvariant())))[..16];
-    private static EventWaitHandle? _quit, _leaving;
+    private static Mutex? _only;
+    private static EventWaitHandle? _open, _quit;
+    private static RegisteredWaitHandle? _opening;
 
     [STAThread]
     public static int Main(string[] args)
@@ -128,16 +129,7 @@ public static class Program
         if (args.Contains(App.ForgetArgument)) return Quit() && Forget() ? 0 : 1;
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        // One per settings folder: two would overwrite each other's transfer list.
-        for (var tries = 0; AppInstance.FindOrRegisterForKey(Key) is { IsCurrent: false } first; tries++)
-        {
-            // One on its way out opens nothing any more: wait until it has gone, and take its place.
-            if (IsLeaving() && tries < 150) { Thread.Sleep(100); continue; }
-            var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
-            // Not on this thread, which has to keep handling messages in the meantime.
-            try { Task.Run(async () => await first.RedirectActivationToAsync(activation)).Wait(TimeSpan.FromSeconds(10)); return 0; }
-            catch (AggregateException) when (tries < 150) { Thread.Sleep(100); /* it went at that very moment */ }
-        }
+        if (!IsFirst()) return 0;
         Native.OleInitialize(0);
         Application.Start(p =>
         {
@@ -157,19 +149,43 @@ public static class Program
         ThreadPool.RegisterWaitForSingleObject(_quit, (_, _) => quit(), null, Timeout.Infinite, executeOnlyOnce: true);
     }
 
-    /// <summary>Tell a second start that this one no longer opens windows.</summary>
-    internal static void Leave() => _leaving = new EventWaitHandle(true, EventResetMode.ManualReset, Key + "-leaving");
-
-    private static bool IsLeaving()
+    /// <summary>
+    /// One per settings folder: two would overwrite each other's transfer list. A second start tells the first to come
+    /// forward. Windows itself lets go of the mutex when a program ends, however it ends.
+    /// </summary>
+    private static bool IsFirst()
     {
         try
         {
-            if (!EventWaitHandle.TryOpenExisting(Key + "-leaving", out var sign)) return false;
-            sign.Dispose();
-            return true;
+            _only = new Mutex(false, Key);
+            for (var tries = 0; tries < 150; tries++)
+            {
+                try { if (_only.WaitOne(100)) return true; }
+                catch (AbandonedMutexException) { return true; }
+                // One that is still starting doesn't listen yet, and one that is closing no longer does. Wait for either.
+                if (!EventWaitHandle.TryOpenExisting(Key + "-open", out var open)) continue;
+                // Only a program that was just started may put a window in front; pass that on.
+                Native.AllowSetForegroundWindow(uint.MaxValue);
+                using (open) open.Set();
+                return false;
+            }
         }
-        // Started as administrator, and this one is not.
-        catch (UnauthorizedAccessException) { return false; }
+        catch (UnauthorizedAccessException) { Native.MessageBox(0, "CloudHub Desktop is already running as administrator. Close it first.", "CloudHub Desktop", Native.MessageBoxError); }
+        return false;
+    }
+
+    /// <summary>Do this when the app is started a second time.</summary>
+    internal static void OnOpen(Action open)
+    {
+        _open = new EventWaitHandle(false, EventResetMode.AutoReset, Key + "-open");
+        _opening = ThreadPool.RegisterWaitForSingleObject(_open, (_, _) => open(), null, Timeout.Infinite, executeOnlyOnce: false);
+    }
+
+    /// <summary>From now on a second start waits until this one has gone, and takes its place.</summary>
+    internal static void Leave()
+    {
+        _opening?.Unregister(null);
+        _open?.Dispose();
     }
 
     /// <summary>For when the app is asked to stop but something inside it keeps it alive.</summary>

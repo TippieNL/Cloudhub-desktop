@@ -118,8 +118,14 @@ void BesideExplorer(string folder, Action<AutomationElement> test)
     }
     finally
     {
-        try { ((WindowPattern)other.GetCurrentPattern(WindowPattern.Pattern)).Close(); } catch (Exception e) when (e is InvalidOperationException or ElementNotAvailableException) { }
-        Until(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass")) is null, "Explorer to close");
+        // Now and then it is too busy to listen.
+        var asked = Stopwatch.StartNew();
+        PostMessage(other.Current.NativeWindowHandle, 0x10, 0, 0);
+        Until(() =>
+        {
+            if (asked.Elapsed.TotalSeconds > 4) { asked.Restart(); PostMessage(other.Current.NativeWindowHandle, 0x10, 0, 0); }
+            return AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass")) is null;
+        }, "Explorer to close", 30);
         MoveWindow(hwnd, 40, 30, 1360, 860, true);
         robot.BringToFront();
     }
@@ -145,7 +151,9 @@ void WithTheRightsOfExplorer(Action test)
     }
     finally
     {
-        try { Stop(); }
+        // Closing the window may only hide it, after a test of just that which went wrong.
+        try { if (IsWindowVisible(robot.Window.Current.NativeWindowHandle)) Stop(); else app.Kill(); }
+        catch (Exception e) when (e is ElementNotAvailableException or InvalidOperationException) { /* it has closed already */ }
         finally
         {
             (app, robot.Window, asAdministrator) = (first, window, false);
@@ -682,11 +690,11 @@ Step("Closing the window can leave it beside the clock", () => WithTheRightsOfEx
     }
     robot.Find("CloseToTraySwitch");
     Close();
-    robot.Click(TrayIcon());
+    robot.Click(robot.TrayIcon());
     Until(() => IsWindowVisible(hwnd), "the window to come back after a click on the icon");
     robot.Find("CloseToTraySwitch");
     Close();
-    robot.Click(TrayIcon(), right: true);
+    robot.Click(robot.TrayIcon(), right: true);
     var exit = Wait(() => Popup("Exit"), "the menu of the icon");
     robot.Screen("The menu beside the clock");
     robot.Click(exit);
@@ -696,6 +704,7 @@ Step("Closing the window can leave it beside the clock", () => WithTheRightsOfEx
 if (Environment.GetEnvironmentVariable("CI") is not null) Step("It can start with Windows", () =>
 {
     static string? Entry() { using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"); return key?.GetValue("CloudHub Desktop") as string; }
+    Page("Settings");
     robot.Press(robot.Reveal("StartWithWindowsSwitch"));
     Until(() => Entry()?.Contains(exe, StringComparison.OrdinalIgnoreCase) ?? false, "the entry in the registry");
     Console.WriteLine($"    {Entry()}");
