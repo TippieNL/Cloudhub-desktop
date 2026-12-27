@@ -38,6 +38,14 @@ public sealed class Robot(string shots)
             new OrCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, idOrName), new PropertyCondition(AutomationElement.NameProperty, idOrName))));
 
     public AutomationElement Find(string idOrName, double seconds = 15, AutomationElement? within = null) => Wait(() => Try(idOrName, within), $"“{idOrName}”", seconds);
+    /// <summary>Something further down a page, scrolled into sight.</summary>
+    public AutomationElement Reveal(string id)
+    {
+        var e = Wait(() => Window.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id)), $"“{id}” anywhere on the page");
+        if (e.Current.IsOffscreen) { e.SetFocus(); Until(() => !e.Current.IsOffscreen, $"“{id}” to scroll into sight"); }
+        return e;
+    }
+
     public void Gone(string idOrName, double seconds = 15) => Until(() => Try(idOrName) is null, $"“{idOrName}” to disappear", seconds);
 
     /// <summary>A row or tile in a list, by a text in it.</summary>

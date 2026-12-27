@@ -14,10 +14,12 @@ public sealed class RangeCollection<T> : ObservableCollection<T>
         Announce();
     }
 
-    public void AddRange(IReadOnlyCollection<T> items)
+    public void AddRange(IReadOnlyCollection<T> items) => InsertRange(Count, items);
+
+    public void InsertRange(int index, IReadOnlyCollection<T> items)
     {
-        if (items.Count < 20) { foreach (var item in items) Add(item); return; }
-        foreach (var item in items) Items.Add(item);
+        if (items.Count < 20) { foreach (var item in items) Insert(index++, item); return; }
+        foreach (var item in items) Items.Insert(index++, item);
         Announce();
     }
 

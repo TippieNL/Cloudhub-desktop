@@ -147,6 +147,24 @@ public class TransferTests
     }
 
     [Fact]
+    public async Task What_still_runs_stands_above_what_is_done()
+    {
+        using var rig = await new Rig().SignInAsync();
+        await rig.Transfers.UploadAsync([rig.LocalFile("1.txt", [1])], "/");
+        await Settled(rig);
+        await rig.Transfers.UploadAsync([rig.LocalFile("2.txt", [2])], "/");
+        await Settled(rig);
+        rig.Server.ChunkBytes = 100_000;
+        rig.Server.After = (r, a) => { if (r.Route == "/api/uploads/chunk") rig.Transfers.PauseAll(); return a; };
+        await rig.Transfers.UploadAsync([rig.LocalFile("big.bin", Rig.Noise(3_000_000))], "/");
+        await Rig.Until(() => rig.Transfers.Items.Any(i => i.State == TransferState.Paused), "the pause");
+        Assert.Equal(["big.bin", "2.txt", "1.txt"], rig.Transfers.Items.Select(i => i.Name));
+        rig.Server.After = null;
+        await rig.Transfers.UploadAsync([rig.LocalFile("3.txt", [3])], "/");
+        await Rig.Until(() => rig.Transfers.Items.Select(i => i.Name).SequenceEqual(["big.bin", "3.txt", "2.txt", "1.txt"]), "the third below the paused one");
+    }
+
+    [Fact]
     public async Task Cancelling_removes_the_upload_from_the_server()
     {
         using var rig = await new Rig().SignInAsync();

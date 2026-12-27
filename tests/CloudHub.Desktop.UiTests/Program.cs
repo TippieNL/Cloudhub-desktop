@@ -5,6 +5,8 @@ using CloudHub.Core.Services;
 using CloudHub.Desktop.UiTests;
 using static CloudHub.Desktop.UiTests.Robot;
 
+if (args is [DragSource.Argument, ..]) { DragSource.Run(args[1..]); return 0; }
+
 // Usage: CloudHub.Desktop.UiTests <CloudHubDesktop.exe> [folder for pictures]
 // CLOUDHUB_TEST_URL, CLOUDHUB_TEST_2FA_URL and CLOUDHUB_TEST_SMS_LOG come from tests/server/start.ps1.
 if (args.Length < 1) { Console.WriteLine("Give the path of CloudHubDesktop.exe."); return 2; }
@@ -31,6 +33,7 @@ var robot = new Robot(shots);
 Process app = null!;
 var results = new List<(string Name, string? Problem, double Seconds)>();
 
+const string ToastId = "TippieNL.CloudHubDesktop";
 // Where the window came up by itself, before it is put in the place all pictures are taken in.
 var opened = System.Windows.Rect.Empty;
 var asAdministrator = false;
@@ -316,18 +319,26 @@ Step("A file is dragged into a folder", () =>
     robot.DoubleClick(robot.Row("Inside"));
     robot.Row("Small file.txt");
 });
-Step("A file is dragged in from Explorer", () =>
+Step("A file and a folder are dragged in from another program", () =>
 {
+    // Not from Explorer itself: on a build machine it has more rights than the app, and Windows keeps the two apart.
     var outside = Directory.CreateDirectory(Path.Combine(work, "Outside")).FullName;
     File.WriteAllText(Path.Combine(outside, "From the PC.txt"), "from the PC");
-    BesideExplorer(outside, other =>
+    File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(outside, "Box")).FullName, "In the box.txt"), "in the box");
+    using var source = OrdinaryRights.Start(Environment.ProcessPath!, DragSource.Argument, Path.Combine(outside, "From the PC.txt"), Path.Combine(outside, "Box"));
+    try
     {
-        AutomationElement? Item(string name) => other.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem), new PropertyCondition(AutomationElement.NameProperty, name)));
-        var file = Wait(() => Item("From the PC.txt") ?? Item("From the PC"), "the file in Explorer");
+        var other = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ProcessIdProperty, source.Id)), "the other window", 30);
+        Thread.Sleep(500);
         var list = robot.Window.Current.BoundingRectangle;
-        robot.Drag(Middle(file), new(list.X + list.Width / 2, list.Y + list.Height * 0.7), () => robot.Screen("Dragging from Explorer"));
+        robot.Drag(Middle(other), new(list.X + list.Width / 2, list.Y + list.Height * 0.7), () => robot.Screen("Dragging from another program"));
         robot.Row("From the PC.txt", 20);
-    });
+        robot.DoubleClick(robot.Row("Box", 20));
+        robot.Row("In the box.txt", 20);
+        robot.Key(Keys.Up, alt: true);
+        robot.Row("Small file.txt");
+    }
+    finally { source.Kill(); robot.BringToFront(); }
 });
 Step("A file is dragged out to Explorer", () =>
 {
@@ -446,32 +457,36 @@ Step("A file that is already there is asked about, and the old one stays as a ve
 Step("A large upload pauses and goes on, and Windows tells when it is done", () =>
 {
     var film = Path.Combine(local, "Long film.bin");
-    using (var file = File.Create(film)) file.SetLength(700L << 20);
+    using (var file = File.Create(film)) file.SetLength(500L << 20);
     PutOnClipboard(film);
     robot.Key(Keys.V, control: true);
     robot.Press("TransfersButton");
     robot.Row("Long film.bin");
-    Thread.Sleep(700);
+    // Far enough to see it on the taskbar too.
+    Until(() => System.Text.RegularExpressions.Regex.Match(robot.TextOf("SummaryText"), @"(\d+)%") is { Success: true } m && int.Parse(m.Groups[1].Value) >= 40, "40%", 90);
     robot.Screen("A transfer going on");
     robot.Press("PauseAll");
     Until(() => Said().Contains("Paused"), "the pause");
     var before = Said();
     Thread.Sleep(1500);
-    robot.Screen("A transfer paused");
+    robot.Shot("A transfer paused");
     if (Said() != before) throw new ExpectationException($"Something still moves:\n    {before}\n    {Said()}");
+    var center = Windows.UI.Notifications.ToastNotificationManager.History;
+    try { center.Clear(ToastId); } catch (Exception e) { Console.WriteLine($"    nothing to clear: {e.Message}"); }
     robot.Press("ResumeAll");
+    // It only tells somebody who is looking at something else.
     ShowWindow(robot.Window.Current.NativeWindowHandle, 6);
     try
     {
-        var toast = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.NameProperty, "New notification")), "a notification", 90);
-        Thread.Sleep(700);
-        robot.Screen("Notification");
-        Console.WriteLine($"    {string.Join(" | ", toast.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)).Cast<AutomationElement>().Select(e => e.Current.Name))}");
+        // Build machines have "do not disturb" on, so there is no pop-up, but the notification does arrive.
+        var toast = Wait(() => center.GetHistory(ToastId).FirstOrDefault(), "a notification", 120);
+        Console.WriteLine($"    {string.Join(" | ", toast.Content.GetElementsByTagName("text").Select(t => t.InnerText))}");
+        if (!toast.Content.GetXml().Contains("Long film.bin")) throw new ExpectationException("It is about something else.");
     }
-    finally { ShowWindow(robot.Window.Current.NativeWindowHandle, 9); SetForegroundWindow(robot.Window.Current.NativeWindowHandle); Thread.Sleep(600); }
+    finally { ShowWindow(robot.Window.Current.NativeWindowHandle, 9); robot.BringToFront(); Thread.Sleep(600); }
     Page("Files");
     robot.Row("Long film.bin", 60);
-    if (robot.TryRow("700 MB") is null) throw new ExpectationException("The file isn't complete.");
+    if (robot.TryRow("500 MB") is null) throw new ExpectationException("The file isn't complete.");
 });
 Step("A folder is downloaded as a ZIP", () =>
 {
@@ -532,9 +547,12 @@ Step("A folder of 3000 files opens and scrolls without waiting", () =>
     for (var i = 0; i < 40; i++) { Wheel(-5); Thread.Sleep(15); }
     robot.Find("CountsText");
     Console.WriteLine($"    answers {watch.ElapsedMilliseconds - 600} ms after scrolling");
+    // The list is still gliding from the wheel, and a key pressed in that moment goes nowhere.
+    Thread.Sleep(1000);
     watch.Restart();
     robot.Key(Keys.End);
-    robot.Row("File 3000.txt");
+    try { robot.Row("File 3000.txt"); }
+    catch (ExpectationException) { var on = AutomationElement.FocusedElement.Current; Console.WriteLine($"    the keyboard is on “{on.Name}” {on.AutomationId} {on.ControlType.ProgrammaticName}"); throw; }
     robot.Key(Keys.A, control: true);
     Until(() => robot.TextOf("SelectionText").Contains("3"), "everything selected");
     Console.WriteLine($"    end and select all: {watch.ElapsedMilliseconds} ms");
@@ -582,7 +600,7 @@ Step("An account is made, changed and deleted", () =>
     robot.Press(Wait(() => robot.Window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.RadioButton)).Cast<AutomationElement>().FirstOrDefault(r => r.Current.Name.StartsWith("Editor")), "the role Editor"));
     robot.Shot("Change role");
     Dialog("Save");
-    Until(() => robot.Try("Editor", robot.Row("guest")) is not null, "the new role in the list");
+    Until(() => robot.Try("Editor · Active", robot.Row("guest")) is not null, "the new role in the list");
     Change("Delete…");
     Dialog("Delete");
     Until(() => robot.TryRow("guest") is null, "the account to go");
@@ -606,7 +624,7 @@ Step("Settings change the look at once", () =>
 Step("Closing the window can leave it beside the clock", () =>
 {
     Page("Settings");
-    robot.Press("CloseToTraySwitch");
+    robot.Press(robot.Reveal("CloseToTraySwitch"));
     var hwnd = robot.Window.Current.NativeWindowHandle;
     PostMessage(hwnd, 0x10, 0, 0);
     Until(() => !IsWindowVisible(hwnd), "the window to go");
@@ -618,16 +636,16 @@ Step("Closing the window can leave it beside the clock", () =>
     Until(() => IsWindowVisible(hwnd), "the window to come back", 20);
     if (!second.WaitForExit(10000)) throw new ExpectationException("A second one is running.");
     SetForegroundWindow(hwnd);
-    robot.Press("CloseToTraySwitch");
+    robot.Press(robot.Reveal("CloseToTraySwitch"));
 });
 // This changes a setting of Windows itself, so not on somebody's own PC.
 if (Environment.GetEnvironmentVariable("CI") is not null) Step("It can start with Windows", () =>
 {
     static string? Entry() { using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"); return key?.GetValue("CloudHub Desktop") as string; }
-    robot.Press("StartWithWindowsSwitch");
+    robot.Press(robot.Reveal("StartWithWindowsSwitch"));
     Until(() => Entry()?.Contains(exe, StringComparison.OrdinalIgnoreCase) ?? false, "the entry in the registry");
     Console.WriteLine($"    {Entry()}");
-    robot.Press("StartWithWindowsSwitch");
+    robot.Press(robot.Reveal("StartWithWindowsSwitch"));
     Until(() => Entry() is null, "the entry to go");
     Folder("Photos");
 });

@@ -311,7 +311,7 @@ public sealed class TransferManager : ITransferManager
             foreach (var item in items) _batch.Add(item);
             _dirty = true;
         }
-        _ui.Post(() => _items.AddRange(items));
+        _ui.Post(() => _items.InsertRange(_items.TakeWhile(i => !i.IsOver).Count(), items));
         Pump();
         return items;
     }
@@ -493,12 +493,23 @@ public sealed class TransferManager : ITransferManager
         _ui.Post(Publish);
     }
 
+    /// <summary>What is over goes below everything that still matters, the latest first. One move for each, also among thousands.</summary>
+    private void Arrange()
+    {
+        var last = _items.Count - 1;
+        while (last >= 0 && _items[last].IsOver) last--;
+        for (var i = 0; i < last;)
+            if (_items[i].IsOver) _items.Move(i, last--);
+            else i++;
+    }
+
     private void Publish()
     {
         lock (_lock)
         {
             var changed = false;
             foreach (var item in _all) changed |= item.Publish();
+            if (changed) Arrange();
             var s = Summary;
             var before = (s.Uploading, s.Downloading, s.Waiting, s.Paused, s.Failed);
             s.Uploading = _all.Count(i => i.IsUpload && i.IsActive);

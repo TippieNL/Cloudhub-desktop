@@ -88,6 +88,8 @@ public sealed class TransferItem(TransferRecord record) : ObservableObject
     public bool IsUnfinished => State is not (TransferState.Completed or TransferState.Failed or TransferState.Cancelled);
     public bool IsFinished => State == TransferState.Completed;
     public bool HasFailed => State == TransferState.Failed;
+    /// <summary>Nothing will happen to it any more, and nobody has to do anything about it.</summary>
+    internal bool IsOver => State is TransferState.Completed or TransferState.Cancelled;
     public bool CanPause => State is TransferState.Queued or TransferState.Running or TransferState.Retrying;
     public bool CanResume => State == TransferState.Paused;
     public bool CanRetry => State is TransferState.Failed or TransferState.Cancelled;
