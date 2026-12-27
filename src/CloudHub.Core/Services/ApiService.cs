@@ -21,6 +21,9 @@ public interface IApiService : IDisposable
     string? Session { get; }
     /// <summary>The server handed out a new session cookie, which it does every 15 minutes.</summary>
     event Action? SessionChanged;
+    /// <summary>Whether the last request got an answer, of whatever kind.</summary>
+    bool IsReachable { get; }
+    event Action? ReachableChanged;
     /// <summary>Tries to sign in again after a 401. True when the request is worth repeating.</summary>
     Func<CancellationToken, Task<bool>>? Recover { get; set; }
 
@@ -106,6 +109,16 @@ public sealed class ApiService : IApiService
 
     public Uri? BaseAddress => _connection?.BaseAddress;
     public event Action? SessionChanged;
+    public bool IsReachable { get; private set; } = true;
+    public event Action? ReachableChanged;
+
+    private void Reached(Connection c, bool reached)
+    {
+        if (IsReachable == reached || !ReferenceEquals(c, _connection)) return;
+        IsReachable = reached;
+        ReachableChanged?.Invoke();
+    }
+
     public Func<CancellationToken, Task<bool>>? Recover { get; set; }
 
     public string? Session => _connection?.Session;
@@ -227,9 +240,11 @@ public sealed class ApiService : IApiService
         }
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException && !ct.IsCancellationRequested)
         {
+            Reached(c, false);
             throw ConnectionException.From(e, c.BaseAddress);
         }
         finally { request.Dispose(); }
+        Reached(c, true);
 
         if (c.Keep(response, session) && ReferenceEquals(c, _connection)) SessionChanged?.Invoke();
         if (response.IsSuccessStatusCode) return response;

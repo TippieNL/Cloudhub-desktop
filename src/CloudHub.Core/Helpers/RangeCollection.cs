@@ -29,6 +29,21 @@ public sealed class RangeCollection<T> : ObservableCollection<T>
         ReplaceAll(Items.Where(i => !match(i)).ToList());
     }
 
+    /// <summary>
+    /// Become the given list. A few rows that came or went are inserted and removed one by one, which keeps
+    /// the scroll position and the selection; anything bigger is announced as a new list.
+    /// </summary>
+    public void SyncTo(IReadOnlyList<T> target)
+    {
+        var wanted = new HashSet<T>(target);
+        var present = new HashSet<T>(Items);
+        var changes = Items.Count(i => !wanted.Contains(i)) + target.Count(t => !present.Contains(t));
+        if (changes > 60 || !Items.Where(wanted.Contains).SequenceEqual(target.Where(present.Contains))) { ReplaceAll(target); return; }
+        if (changes == 0) return;
+        for (var i = Count - 1; i >= 0; i--) if (!wanted.Contains(Items[i])) RemoveAt(i);
+        for (var i = 0; i < target.Count; i++) if (i >= Count || !EqualityComparer<T>.Default.Equals(Items[i], target[i])) Insert(i, target[i]);
+    }
+
     private void Announce()
     {
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(Count)));

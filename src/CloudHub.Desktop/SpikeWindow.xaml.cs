@@ -43,6 +43,18 @@ public sealed partial class SpikeWindow : Window
             var n = new Microsoft.Windows.AppNotifications.Builder.AppNotificationBuilder().AddText("hello").BuildNotification(); m.Show(n);
             return Task.FromResult($"{s} id={n.Id} setting={m.Setting}");
         });
+        await Try("toast", async () =>
+        {
+            const string id = "TippieNL.CloudHubDesktop";
+            using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\AppUserModelId\" + id)) k.SetValue("DisplayName", "CloudHub Desktop");
+            var xml = new Windows.Data.Xml.Dom.XmlDocument();
+            xml.LoadXml("<toast launch='x'><visual><binding template='ToastGeneric'><text>Upload finished</text><text>film.mp4</text></binding></visual></toast>");
+            var notifier = Windows.UI.Notifications.ToastNotificationManager.CreateToastNotifier(id);
+            var failed = ""; var t = new Windows.UI.Notifications.ToastNotification(xml) { Tag = "t" };
+            t.Failed += (_, e) => failed = e.ErrorCode.Message;
+            notifier.Show(t); await Task.Delay(1500);
+            return $"setting={notifier.Setting} history={Windows.UI.Notifications.ToastNotificationManager.History.GetHistory(id).Count} failed={failed}";
+        });
         foreach (var f in new[] { "t.mp3", "t.mp4" })
             await Try(f, async () =>
             {

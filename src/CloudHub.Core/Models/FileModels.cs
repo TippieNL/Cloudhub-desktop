@@ -68,6 +68,12 @@ public static class FileTypes
     public static bool CanPreview(FileKind kind) =>
         kind is FileKind.Image or FileKind.Video or FileKind.Audio or FileKind.Pdf or FileKind.Text;
 
+    private static readonly HashSet<string> Programs = Set(
+        "exe msi msix appx com scr pif bat cmd ps1 psm1 vbs vbe js jse wsf wsh hta cpl msc reg lnk url jar scf inf chm iso img vhd vhdx");
+
+    /// <summary>Things that run rather than open. Those are saved, but never started by this app.</summary>
+    public static bool IsProgram(string name) => Programs.Contains(ExtensionOf(name));
+
     /// <summary>The MIME type handed to the Windows media stack.</summary>
     public static string MediaType(string name) => ExtensionOf(name) switch
     {

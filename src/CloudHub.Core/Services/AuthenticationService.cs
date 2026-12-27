@@ -31,6 +31,8 @@ public interface IAuthenticationService
     /// <summary>Remove a saved server and everything kept for it.</summary>
     void Forget(ServerProfile profile);
     bool HasSavedPassword(ServerProfile profile);
+    /// <summary>The account in use has a new password. Replaces the saved one, if one was saved.</summary>
+    void UpdateSavedPassword(string password);
 }
 
 public sealed class AuthenticationService : IAuthenticationService
@@ -58,6 +60,11 @@ public sealed class AuthenticationService : IAuthenticationService
     private static string SessionKey(ServerProfile p) => $"CloudHub Desktop/{p.Id}/session";
 
     public bool HasSavedPassword(ServerProfile profile) => !string.IsNullOrEmpty(_credentials.Read(PasswordKey(profile)));
+
+    public void UpdateSavedPassword(string password)
+    {
+        if (Profile is { } profile && HasSavedPassword(profile)) _credentials.Write(PasswordKey(profile), profile.Username, password);
+    }
 
     public async Task<Uri> FindServerAsync(Uri address, CancellationToken ct = default)
     {

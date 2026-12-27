@@ -2,7 +2,8 @@ name: Spike
 on: push
 jobs:
   spike:
-    runs-on: windows-latest
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -14,7 +15,8 @@ jobs:
         run: |
           $d = "$env:RUNNER_TEMP\spike"; mkdir $d | Out-Null; $env:SPIKE_DIR = $d
           Copy-Item build/spike/* $d
-          Get-WindowsFeature *media* | Format-Table -Auto | Out-String | Write-Host
+          Get-AppxPackage -AllUsers | ? Name -match 'Webp|AV1|HEIF|VP9|WebMedia|HEVC' | Select Name,Version | Format-Table -Auto | Out-String | Write-Host
+          Get-CimInstance Win32_SoundDevice | Select Name | Out-String | Write-Host; foreach ($t in 'mysqld','mariadbd','php') { "$t : $((Get-Command $t -ErrorAction SilentlyContinue).Source)" }; Get-Service *mysql*,*maria*,Audiosrv -ErrorAction SilentlyContinue | Out-String | Write-Host
           $exe = (Get-ChildItem -Recurse src/CloudHub.Desktop/bin -Filter CloudHubDesktop.exe)[0].FullName
           $p = Start-Process $exe -PassThru
           for ($i=0; $i -lt 90; $i++) { Start-Sleep 1; if ((Test-Path $d\spike.log) -and (Select-String -Quiet '^done' $d\spike.log)) { break }; if ($p.HasExited) { "exited $($p.ExitCode)"; break } }
@@ -25,4 +27,4 @@ jobs:
           (Get-ChildItem -Recurse (Split-Path $exe) | Measure-Object Length -Sum).Sum/1MB
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: spike, path: '${{ runner.temp }}/spike' }
+        with: { name: 'spike-${{ matrix.os }}', path: '${{ runner.temp }}/spike' }

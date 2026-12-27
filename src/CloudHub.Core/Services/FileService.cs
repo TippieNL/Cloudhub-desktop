@@ -6,6 +6,8 @@ namespace CloudHub.Core.Services;
 /// <summary>What became of a job on several items.</summary>
 public sealed record BulkResult(int Done, IReadOnlyList<ItemFailure> Failed, bool AllTrashed = true)
 {
+    /// <summary>A delete: what brings each item back.</summary>
+    public IReadOnlyList<TrashEntry> Trashed { get; init; } = [];
     public bool Ok => Failed.Count == 0;
 }
 
@@ -104,7 +106,8 @@ public sealed class FileService : IFileService
     public async Task<BulkResult> DeleteAsync(IReadOnlyList<string> paths, IProgress<int>? progress = null, CancellationToken ct = default)
     {
         var done = 0;
-        var trashed = true;
+        var allTrashed = true;
+        var trashed = new List<TrashEntry>();
         var failed = new List<ItemFailure>();
         try
         {
@@ -112,13 +115,19 @@ public sealed class FileService : IFileService
             await Parallel.ForEachAsync(paths, new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = ct }, async (path, token) =>
             {
                 ItemFailure? failure = null;
-                var intoTrash = true;
-                try { intoTrash = (await _api.SendAsync<OperationResult>(HttpMethod.Delete, "/api/files/delete", new { path }, LongWork, token).ConfigureAwait(false)).Trashed; }
+                OperationResult? result = null;
+                try { result = await _api.SendAsync<OperationResult>(HttpMethod.Delete, "/api/files/delete", new { path }, LongWork, token).ConfigureAwait(false); }
                 catch (ApiException e) when (e.IsNotFound) { /* gone already, which is what was asked */ }
                 catch (ApiException e) when (!e.IsUnauthorized) { failure = new ItemFailure { Path = path, Message = e.Message }; }
                 lock (failed)
                 {
-                    if (failure is null) { done++; trashed &= intoTrash; } else failed.Add(failure);
+                    if (failure is not null) failed.Add(failure);
+                    else
+                    {
+                        done++;
+                        if (result is { Trashed: true, Id: { } id }) trashed.Add(new TrashEntry { Id = id, OriginalPath = path, Name = VirtualPath.NameOf(path) });
+                        else if (result is not null) allTrashed = false;
+                    }
                     progress?.Report(done + failed.Count);
                 }
             }).ConfigureAwait(false);
@@ -127,6 +136,6 @@ public sealed class FileService : IFileService
         {
             foreach (var folder in paths.Select(VirtualPath.Parent).Distinct()) NotifyChanged(folder);
         }
-        return new BulkResult(done, failed, trashed);
+        return new BulkResult(done, failed, allTrashed) { Trashed = trashed };
     }
 }
