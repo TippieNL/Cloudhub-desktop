@@ -5,6 +5,10 @@ namespace CloudHub.Desktop.Platform;
 /// <summary>The few Windows functions that have no managed counterpart.</summary>
 internal static unsafe partial class Native
 {
+    [LibraryImport("user32", EntryPoint = "MessageBoxW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int MessageBox(nint owner, string text, string title, uint kind);
+    public const uint MessageBoxError = 0x10;
+
     // Credential Manager
     [StructLayout(LayoutKind.Sequential)]
     public struct Credential
@@ -19,7 +23,6 @@ internal static unsafe partial class Native
         public char* TargetAlias, UserName;
     }
     public const uint CredTypeGeneric = 1, CredPersistLocalMachine = 2;
-    public const int ErrorNotFound = 1168;
     [LibraryImport("advapi32", EntryPoint = "CredReadW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool CredRead(string target, uint type, uint flags, out Credential* credential);
@@ -29,6 +32,9 @@ internal static unsafe partial class Native
     [LibraryImport("advapi32", EntryPoint = "CredDeleteW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool CredDelete(string target, uint type, uint flags);
+    [LibraryImport("advapi32", EntryPoint = "CredEnumerateW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CredEnumerate(string filter, uint flags, out uint count, out Credential** credentials);
     [LibraryImport("advapi32")] public static partial void CredFree(void* buffer);
 
     // Known folders

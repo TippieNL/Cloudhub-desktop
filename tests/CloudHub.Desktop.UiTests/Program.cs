@@ -20,6 +20,8 @@ Directory.CreateDirectory(data);
 new SettingsService(new AppPaths(data, Path.Combine(data, "cache"))).Update(s => s with { DownloadFolder = downloads, CloseToTray = false, Theme = ThemeChoice.Light });
 Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
 
+if (Environment.GetEnvironmentVariable("CI") is not null) EnlargeScreen(1920, 1080);
+
 var robot = new Robot(shots);
 Process app = null!;
 var results = new List<(string Name, string? Problem, double Seconds)>();
@@ -28,7 +30,7 @@ void Start(params string[] arguments)
 {
     app = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false })!;
     robot.Window = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id), new PropertyCondition(AutomationElement.NameProperty, "CloudHub Desktop"))), "the window", 40);
-    MoveWindow(robot.Window.Current.NativeWindowHandle, 20, 10, 1240, 780, true);
+    MoveWindow(robot.Window.Current.NativeWindowHandle, 40, 30, 1360, 860, true);
     SetForegroundWindow(robot.Window.Current.NativeWindowHandle);
 }
 
@@ -41,6 +43,8 @@ void Stop()
 
 void Step(string name, Action test)
 {
+    // Without a window every step would fail for the same reason.
+    if (robot.Window is null && results.Count > 0) return;
     var watch = Stopwatch.StartNew();
     string? problem = null;
     try { test(); }
@@ -242,12 +246,12 @@ Step("A file is dragged out to Explorer, and one dragged in", () =>
     var outside = Directory.CreateDirectory(Path.Combine(work, "Outside")).FullName;
     File.WriteAllText(Path.Combine(outside, "From the PC.txt"), "from the PC");
     var hwnd = robot.Window.Current.NativeWindowHandle;
-    MoveWindow(hwnd, 0, 0, 620, 740, true);
+    MoveWindow(hwnd, 0, 0, 900, 900, true);
     using var explorer = Process.Start("explorer.exe", $"\"{outside}\"");
     var other = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass"))), "Explorer", 30);
     try
     {
-        MoveWindow(other.Current.NativeWindowHandle, 620, 0, 400, 740, true);
+        MoveWindow(other.Current.NativeWindowHandle, 900, 0, 900, 900, true);
         Thread.Sleep(2500);
         SetForegroundWindow(hwnd);
         Thread.Sleep(500);
@@ -266,7 +270,7 @@ Step("A file is dragged out to Explorer, and one dragged in", () =>
     finally
     {
         try { ((WindowPattern)other.GetCurrentPattern(WindowPattern.Pattern)).Close(); } catch (Exception e) when (e is InvalidOperationException or ElementNotAvailableException) { }
-        MoveWindow(hwnd, 20, 10, 1240, 780, true);
+        MoveWindow(hwnd, 40, 30, 1360, 860, true);
         SetForegroundWindow(hwnd);
     }
 });

@@ -39,8 +39,6 @@ jobs:
         with: { dotnet-version: '10.0.x' }
       - name: Build
         run: dotnet publish src/CloudHub.Desktop -c Release -p:Platform=x64 -o artifacts/app
-      - uses: actions/upload-artifact@v5
-        with: { name: app, path: artifacts/app, retention-days: 7 }
       - name: Start a server that can be thrown away
         shell: pwsh
         run: tests/server/start.ps1 -Source server-source
@@ -49,3 +47,23 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: pictures, path: artifacts/pictures, retention-days: 7, if-no-files-found: ignore }
+
+  package:
+    name: Installer and portable version
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: '10.0.x' }
+      - name: Inno Setup
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
+      - name: Package
+        shell: pwsh
+        run: build/package.ps1
+      - name: Install, update and remove
+        shell: pwsh
+        run: tests/installer.ps1 -Setup (Get-Item artifacts/release/*-setup.exe).FullName
+      - uses: actions/upload-artifact@v5
+        with: { name: release, path: artifacts/release, retention-days: 30 }

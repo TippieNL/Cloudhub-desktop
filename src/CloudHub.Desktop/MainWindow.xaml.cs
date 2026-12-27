@@ -340,7 +340,7 @@ public sealed partial class MainWindow : Window
         else Exit();
     }
 
-    private async void Exit()
+    public async void Exit()
     {
         if (_exiting) return;
         _exiting = true;

@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using CloudHub.Core;
 using CloudHub.Core.Abstractions;
 using CloudHub.Core.Services;
@@ -16,6 +19,10 @@ public partial class App : Application
 {
     /// <summary>Given when Windows starts the app: straight to the tray.</summary>
     public const string BackgroundArgument = "--background";
+    /// <summary>Used by the installer: ask the app that is running to stop, and wait until it has.</summary>
+    public const string QuitArgument = "--quit";
+    /// <summary>Used by the uninstaller, once the person agreed: settings, saved servers and passwords.</summary>
+    public const string ForgetArgument = "--forget-everything";
     private static ServiceProvider? _services;
 
     public App()
@@ -43,6 +50,18 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        try { Launch(); }
+        catch (Exception e)
+        {
+            // Without a window there is nothing to show it in, and staying behind unseen would be worse.
+            Report(e);
+            Native.MessageBox(0, $"CloudHub Desktop can't start.\n\n{e.Message}\n\nMore about it is in {Path.Combine(Paths.DataFolder, "errors.log")}", "CloudHub Desktop", Native.MessageBoxError);
+            Environment.Exit(1);
+        }
+    }
+
+    private static void Launch()
+    {
         var queue = DispatcherQueue.GetForCurrentThread();
         _services = new ServiceCollection()
             .AddCloudHubCore()
@@ -68,7 +87,11 @@ public partial class App : Application
         Window.Start(hidden: background || Get<ISettingsService>().Current.StartMinimized);
         // Started a second time: the window that is there comes forward.
         AppInstance.GetCurrent().Activated += (_, _) => queue.TryEnqueue(() => Window?.BringToFront());
+        Program.OnQuit(() => queue.TryEnqueue(() => Window.Exit()));
     }
+
+    /// <summary>What Windows adds to its errors, such as the line in a page that is wrong.</summary>
+    private static string Detail(Exception e) => e.Data["RestrictedDescription"] is string { Length: > 0 } text ? $"   {text.Trim()}{Environment.NewLine}" : "";
 
     /// <summary>
     /// Write down a fault in this app, for a bug report. Exceptions carry no passwords, cookies or tokens:
@@ -81,7 +104,7 @@ public partial class App : Application
             Directory.CreateDirectory(Paths.DataFolder);
             var file = Path.Combine(Paths.DataFolder, "errors.log");
             if (File.Exists(file) && new FileInfo(file).Length > 1 << 20) File.Delete(file);
-            File.AppendAllText(file, $"{DateTimeOffset.Now:u} {typeof(App).Assembly.GetName().Version} on {Environment.OSVersion.Version}{Environment.NewLine}{e}{Environment.NewLine}{Environment.NewLine}");
+            File.AppendAllText(file, $"{DateTimeOffset.Now:u} {typeof(App).Assembly.GetName().Version} on {Environment.OSVersion.Version}{Environment.NewLine}{e}{Environment.NewLine}{Detail(e)}{Environment.NewLine}");
         }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
     }
@@ -90,25 +113,69 @@ public partial class App : Application
 /// <summary>Starts the app, or hands over to the one that is running already.</summary>
 public static class Program
 {
+    private static readonly string Key = "CloudHub-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(App.Paths.DataFolder.ToLowerInvariant())))[..16];
+    private static Mutex? _running;
+    private static EventWaitHandle? _quit;
+
     [STAThread]
-    public static void Main()
+    public static int Main(string[] args)
     {
+        if (args.Contains(App.QuitArgument)) return Quit() ? 0 : 1;
+        if (args.Contains(App.ForgetArgument)) return Quit() && Forget() ? 0 : 1;
+
         WinRT.ComWrappersSupport.InitializeComWrappers();
         // One per settings folder: two would overwrite each other's transfer list.
-        var key = "CloudHub-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(App.Paths.DataFolder.ToLowerInvariant())))[..16];
-        var first = AppInstance.FindOrRegisterForKey(key);
+        var first = AppInstance.FindOrRegisterForKey(Key);
         if (!first.IsCurrent)
         {
             var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
             // Not on this thread, which has to keep handling messages in the meantime.
             Task.Run(async () => await first.RedirectActivationToAsync(activation)).Wait(TimeSpan.FromSeconds(10));
-            return;
+            return 0;
         }
+        _running = new Mutex(initiallyOwned: true, Key);
         Native.OleInitialize(0);
         Application.Start(p =>
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
             _ = new App();
         });
+        _running.Dispose();
+        return 0;
+    }
+
+    /// <summary>Do this when the installer asks the app to stop.</summary>
+    internal static void OnQuit(Action quit)
+    {
+        _quit = new EventWaitHandle(false, EventResetMode.AutoReset, Key + "-quit");
+        ThreadPool.RegisterWaitForSingleObject(_quit, (_, _) => quit(), null, Timeout.Infinite, executeOnlyOnce: true);
+    }
+
+    private static bool Quit()
+    {
+        if (!Mutex.TryOpenExisting(Key, out var running)) return true;
+        using (running)
+        {
+            if (EventWaitHandle.TryOpenExisting(Key + "-quit", out var quit)) using (quit) quit.Set();
+            // Given up when it ends, whichever way that is.
+            try { if (!running.WaitOne(TimeSpan.FromSeconds(30))) return false; }
+            catch (AbandonedMutexException) { }
+            running.ReleaseMutex();
+        }
+        // Its files stay in use until the very end.
+        using var self = Process.GetCurrentProcess();
+        foreach (var other in Process.GetProcessesByName(self.ProcessName))
+            using (other)
+                try { if (other.Id != self.Id && other.MainModule?.FileName == Environment.ProcessPath && !other.WaitForExit(10000)) return false; }
+                // Of another person, or gone in the meantime.
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+        return true;
+    }
+
+    private static bool Forget()
+    {
+        CredentialStore.DeleteAll();
+        try { if (Directory.Exists(App.Paths.DataFolder)) Directory.Delete(App.Paths.DataFolder, recursive: true); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 }

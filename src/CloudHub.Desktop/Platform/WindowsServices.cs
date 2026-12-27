@@ -37,12 +37,20 @@ internal sealed unsafe class CredentialStore : ICredentialStore
                 Persist = Native.CredPersistLocalMachine,
             };
             // Without it the person signs in again next time, which is a nuisance but not a failure.
-            if (!Native.CredWrite(credential, 0)) Debug.WriteLine($"Credential Manager refused: {Marshal.GetLastPInvokeError()}");
+            if (!Native.CredWrite(credential, 0)) App.Report(new Win32Exception(Marshal.GetLastPInvokeError(), "The Credential Manager refused to keep a sign-in."));
         }
         CryptographicOperations.ZeroMemory(blob);
     }
 
     public void Delete(string key) => Native.CredDelete(key, Native.CredTypeGeneric, 0);
+
+    /// <summary>Everything this app ever kept, of servers that were removed long ago as well.</summary>
+    public static void DeleteAll()
+    {
+        if (!Native.CredEnumerate("CloudHub Desktop/*", 0, out var count, out var all)) return;
+        try { for (var i = 0; i < count; i++) Native.CredDelete(new string(all[i]->TargetName), all[i]->Type, 0); }
+        finally { Native.CredFree(all); }
+    }
 }
 
 /// <summary>DPAPI: only this Windows account on this PC can read it back.</summary>

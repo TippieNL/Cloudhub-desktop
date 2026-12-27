@@ -160,6 +160,31 @@ public sealed class Robot(string shots)
 
     // ---- Windows ----
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DisplayMode
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
+        public ushort SpecVersion, DriverVersion, Size, DriverExtra;
+        public uint Fields;
+        public int X, Y;
+        public uint Orientation, FixedOutput;
+        public short Color, Duplex, YResolution, TTOption, Collate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form;
+        public ushort LogPixels;
+        public uint BitsPerPel, Width, Height, Flags, Frequency, IcmMethod, IcmIntent, MediaType, DitherType, Reserved1, Reserved2, PanningWidth, PanningHeight;
+    }
+    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern bool EnumDisplaySettings(string? device, int mode, ref DisplayMode settings);
+    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettings(ref DisplayMode settings, uint flags);
+
+    /// <summary>The screen of a build machine is small. Never used on a PC someone works at.</summary>
+    public static void EnlargeScreen(uint width, uint height)
+    {
+        var mode = new DisplayMode { Size = (ushort)Marshal.SizeOf<DisplayMode>() };
+        for (var i = 0; EnumDisplaySettings(null, i, ref mode); i++)
+            if (mode.Width == width && mode.Height == height && mode.BitsPerPel == 32) { Console.WriteLine($"Screen {width} × {height}: {ChangeDisplaySettings(ref mode, 0)}"); return; }
+        Console.WriteLine($"This screen can't show {width} × {height}.");
+    }
+
     [StructLayout(LayoutKind.Sequential)] private struct Input { public uint Kind; public InputUnion Data; }
     [StructLayout(LayoutKind.Explicit)] private struct InputUnion { [FieldOffset(0)] public MouseInput Mouse; [FieldOffset(0)] public KeyInput Key; }
     [StructLayout(LayoutKind.Sequential)] private struct MouseInput { public int X, Y; public uint Data, Flags, Time; public nint Extra; }
