@@ -28,14 +28,24 @@ jobs:
       - run: dotnet test tests/CloudHub.Core.Tests -c Release
 
   app:
-    name: Windows app
+    name: Windows app, worked with mouse and keyboard
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/checkout@v5
+        with: { repository: TippieNL/Cloudhub-2, path: server-source }
       - uses: actions/setup-dotnet@v5
         with: { dotnet-version: '10.0.x' }
       - name: Build
         run: dotnet publish src/CloudHub.Desktop -c Release -p:Platform=x64 -o artifacts/app
       - uses: actions/upload-artifact@v5
         with: { name: app, path: artifacts/app, retention-days: 7 }
+      - name: Start a server that can be thrown away
+        shell: pwsh
+        run: tests/server/start.ps1 -Source server-source
+      - name: Work the app
+        run: dotnet run --project tests/CloudHub.Desktop.UiTests -c Release -- artifacts/app/CloudHubDesktop.exe artifacts/pictures
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: pictures, path: artifacts/pictures, retention-days: 7, if-no-files-found: ignore }

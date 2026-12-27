@@ -1,0 +1,425 @@
+using System.Diagnostics;
+using System.Windows.Automation;
+using CloudHub.Core.Abstractions;
+using CloudHub.Core.Services;
+using CloudHub.Desktop.UiTests;
+using static CloudHub.Desktop.UiTests.Robot;
+
+// Usage: CloudHub.Desktop.UiTests <CloudHubDesktop.exe> [folder for pictures]
+// CLOUDHUB_TEST_URL, CLOUDHUB_TEST_2FA_URL and CLOUDHUB_TEST_SMS_LOG come from tests/server/start.ps1.
+if (args.Length < 1) { Console.WriteLine("Give the path of CloudHubDesktop.exe."); return 2; }
+string Variable(string name) => Environment.GetEnvironmentVariable(name) ?? throw new InvalidOperationException($"{name} is not set. Start a test server with tests/server/start.ps1.");
+var (exe, url, codeUrl) = (Path.GetFullPath(args[0]), Variable("CLOUDHUB_TEST_URL"), Variable("CLOUDHUB_TEST_2FA_URL"));
+// These tests delete and rename. They never touch anything but a server on this very PC.
+if (!new Uri(url).IsLoopback || !new Uri(codeUrl).IsLoopback) { Console.WriteLine("The test server has to run on this PC."); return 2; }
+
+var work = Directory.CreateTempSubdirectory("cloudhub-ui-").FullName;
+var shots = Directory.CreateDirectory(args.Length > 1 ? args[1] : Path.Combine(work, "pictures")).FullName;
+var (data, downloads, local) = (Path.Combine(work, "data"), Directory.CreateDirectory(Path.Combine(work, "Downloads")).FullName, Directory.CreateDirectory(Path.Combine(work, "Local")).FullName);
+Directory.CreateDirectory(data);
+new SettingsService(new AppPaths(data, Path.Combine(data, "cache"))).Update(s => s with { DownloadFolder = downloads, CloseToTray = false, Theme = ThemeChoice.Light });
+Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
+
+var robot = new Robot(shots);
+Process app = null!;
+var results = new List<(string Name, string? Problem, double Seconds)>();
+
+void Start(params string[] arguments)
+{
+    app = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false })!;
+    robot.Window = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id), new PropertyCondition(AutomationElement.NameProperty, "CloudHub Desktop"))), "the window", 40);
+    MoveWindow(robot.Window.Current.NativeWindowHandle, 20, 10, 1240, 780, true);
+    SetForegroundWindow(robot.Window.Current.NativeWindowHandle);
+}
+
+void Stop()
+{
+    if (app.HasExited) return;
+    PostMessage(robot.Window.Current.NativeWindowHandle, 0x10, 0, 0);
+    if (!app.WaitForExit(15000)) { app.Kill(); throw new ExpectationException("The app did not close."); }
+}
+
+void Step(string name, Action test)
+{
+    var watch = Stopwatch.StartNew();
+    string? problem = null;
+    try { test(); }
+    catch (Exception e)
+    {
+        problem = e is ExpectationException ? e.Message : e.ToString();
+        try { robot.Screen($"FAILED {name}"); Console.WriteLine($"    on screen: {robot.AllText()}"); } catch (Exception more) { Console.WriteLine($"    {more.Message}"); }
+        // Back to a state the next step can start from.
+        try { if (!app.HasExited) for (var i = 0; i < 3; i++) robot.Key(Keys.Escape); } catch { }
+    }
+    if (app is { HasExited: true } && problem is null && name is not "It closes") problem = $"The app ended by itself, with code {app.ExitCode}.";
+    results.Add((name, problem, watch.Elapsed.TotalSeconds));
+    Console.WriteLine($"{(problem is null ? "ok    " : "FAILED")} {watch.Elapsed.TotalSeconds,5:0.0} s  {name}{(problem is null ? "" : $"\n    {problem}")}");
+}
+
+void SignIn(string address, string user, string password)
+{
+    robot.Fill("AddressBox", address);
+    robot.Fill("UsernameBox", user);
+    robot.Fill("PasswordBox", password);
+    robot.Press("SignInButton");
+}
+
+void Page(string name) { robot.Press(robot.Find(name, within: robot.Find("Navigation"))); Thread.Sleep(300); }
+void Folder(string name) { Page("Files"); robot.Press(Wait(() => robot.Try("Files", robot.Find("Breadcrumb")), "the first crumb")); robot.DoubleClick(robot.Row(name)); Until(() => robot.TryRow(name) is null, $"the folder {name} to open"); }
+string Said() => robot.AllText();
+void Dialog(string button) { robot.Press("PrimaryButton"); robot.Gone("PrimaryButton"); _ = button; }
+
+Step("It starts and asks for a server", () => { Start(); robot.Find("AddressBox"); robot.Shot("Sign in"); });
+Step("A wrong password is explained", () =>
+{
+    SignIn(url, "admin", "not-the-password");
+    Until(() => Said().Contains("password", StringComparison.OrdinalIgnoreCase) && robot.Try("ErrorBar") is not null, "an explanation");
+    robot.Shot("Wrong password");
+});
+Step("Signing in shows the home page", () =>
+{
+    SignIn(url, "admin", "smoke-test-pass-123");
+    robot.Find("Browse all files", 30);
+    robot.Shot("Home");
+});
+Step("The file browser lists the files", () =>
+{
+    Page("Files");
+    foreach (var folder in new[] { "Documents", "Many", "Music", "Photos", "Projects", "Videos" }) robot.Row(folder);
+    robot.Shot("Files");
+});
+Step("A folder opens with a double click, and shows pictures as tiles", () =>
+{
+    Folder("Photos");
+    robot.Row("Alps at dawn.jpg");
+    Thread.Sleep(1500);
+    robot.Shot("Photos in a list");
+    robot.Press("GridToggle");
+    Thread.Sleep(2500);
+    robot.Shot("Photos as tiles");
+});
+Step("A picture opens, zooms and turns", () =>
+{
+    robot.DoubleClick(robot.Row("Alps at dawn.jpg"));
+    robot.Find("ViewerTitle");
+    Until(() => robot.Try("ZoomText") is { } z && z.Current.Name.Contains('%'), "the picture");
+    robot.Shot("Picture");
+    var before = robot.TextOf("ZoomText");
+    robot.Press("Zoom in"); robot.Press("Turn right");
+    robot.Press("Zoom in"); robot.Press("Zoom in");
+    Until(() => robot.TextOf("ZoomText") != before, "another zoom");
+    robot.Press("Information");
+    Until(() => Said().Contains("1600 × 1067"), "the size of the picture");
+    robot.Shot("Picture turned, with information");
+    robot.Press("Information");
+});
+foreach (var (file, wanted) in new[] { ("Dusk.webp", "%"), ("Dusk.avif", "%"), ("Mark.svg", "%"), ("Sunrise.gif", "%"), ("Taken upright.jpg", "%"), ("Badge.png", "%") })
+    Step($"{file} is shown, or it is explained why not", () =>
+    {
+        while (robot.TextOf("ViewerTitle") != file) { robot.Press("NextButton"); if (robot.Find("NextButton").Current.IsEnabled is false && robot.TextOf("ViewerTitle") != file) for (var i = 0; i < 15; i++) robot.Key(Keys.Left); }
+        Until(() => robot.Try("ErrorText") is not null || (robot.Try("ZoomText")?.Current.Name.Contains(wanted) ?? false), "the picture or a reason");
+        robot.Shot(file);
+        if (robot.Try("ErrorText") is { } error) { Console.WriteLine($"    {error.Current.Name}"); if (!file.StartsWith("Dusk")) throw new ExpectationException(error.Current.Name); }
+    });
+Step("Escape closes the viewer", () => { robot.Key(Keys.Escape); robot.Gone("ViewerTitle"); robot.Press("GridToggle"); });
+Step("A film plays with subtitles, and jumps", () =>
+{
+    Folder("Videos");
+    robot.DoubleClick(robot.Row("Boat trip.mp4"));
+    robot.Find("PlayButton");
+    Until(() => robot.TextOf("LengthText") == "0:30", "the length of the film", 30);
+    Until(() => robot.TextOf("AtText") is not "0:00", "the film to run", 20);
+    robot.Find("SubtitleButton");
+    robot.Press("SubtitleButton");
+    robot.Press(Wait(() => Popup("English"), "the English subtitles"));
+    Until(() => robot.Try("SubtitleText") is { } s && s.Current.Name.Length > 0, "a subtitle", 20);
+    robot.Shot("Film with subtitles");
+    robot.Key(Keys.Right);
+    Until(() => robot.TextOf("AtText") == "0:30" || int.Parse(robot.TextOf("AtText").Split(':')[1]) > 20, "a jump forward");
+    robot.Key(Keys.Left);
+    robot.Key(Keys.F);
+    Thread.Sleep(1000);
+    robot.Screen("Film on the full screen");
+    robot.Key(Keys.Escape);
+    Thread.Sleep(500);
+    robot.Find("PlayButton");
+    robot.Key(Keys.Escape);
+    robot.Gone("PlayButton");
+});
+Step("Music shows its title, or that there is nothing to play it on", () =>
+{
+    Folder("Music");
+    robot.DoubleClick(robot.Row("01 Water.mp3"));
+    Until(() => Said().Contains("The Oars") || robot.Try("ErrorText") is not null, "the artist", 20);
+    if (robot.Try("ErrorText") is { } error) Console.WriteLine($"    {error.Current.Name}");
+    robot.Shot("Music");
+    robot.Key(Keys.Escape);
+});
+Step("A PDF shows its pages", () =>
+{
+    Folder("Documents");
+    robot.DoubleClick(robot.Row("Summer house.pdf"));
+    Until(() => Said().Contains("Page 1 of 3"), "the number of pages", 20);
+    Thread.Sleep(1200);
+    robot.Shot("PDF");
+    robot.Key(Keys.End);
+    Until(() => Said().Contains("Page 3 of 3"), "the last page");
+    robot.Key(Keys.Escape);
+});
+Step("Code and text can be read", () =>
+{
+    Folder("Projects");
+    robot.DoubleClick(robot.Row("backup.py"));
+    Until(() => robot.Try("Contents of the file") is { } t && ((ValuePattern)t.GetCurrentPattern(ValuePattern.Pattern)).Current.Value.Contains("def changed"), "the text");
+    robot.Shot("Code");
+    robot.Key(Keys.Escape);
+    robot.Gone("Contents of the file");
+});
+Step("A folder is made, renamed and opened by keyboard", () =>
+{
+    Folder("Projects");
+    robot.Key(Keys.N, control: true, shift: true);
+    robot.Find("PrimaryButton");
+    robot.Type("Plans");
+    robot.Shot("New folder");
+    Dialog("Create");
+    robot.Click(robot.Row("Plans"));
+    robot.Key(Keys.F2);
+    robot.Find("PrimaryButton");
+    robot.Key(Keys.A, control: true);
+    robot.Type("Plans for spring");
+    Dialog("Rename");
+    robot.Click(robot.Row("Plans for spring"));
+    robot.Key(Keys.Enter);
+    Until(() => Said().Contains("This folder is empty"), "an empty folder");
+    robot.Shot("Empty folder");
+});
+Step("Files are uploaded with the file dialog of Windows", () =>
+{
+    var big = new byte[30 << 20];
+    Random.Shared.NextBytes(big);
+    File.WriteAllBytes(Path.Combine(local, "Large file.bin"), big);
+    File.WriteAllText(Path.Combine(local, "Small file.txt"), "small");
+    robot.Key(Keys.U, control: true);
+    var dialog = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.ClassNameProperty, "#32770"), new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id))), "the file dialog");
+    Thread.Sleep(800);
+    robot.Screen("File dialog");
+    robot.Type($"\"{Path.Combine(local, "Large file.bin")}\" \"{Path.Combine(local, "Small file.txt")}\"");
+    robot.Key(Keys.Enter);
+    robot.Row("Small file.txt", 40);
+    robot.Row("Large file.bin", 60);
+    robot.Shot("After the upload");
+});
+Step("The transfer list shows what went up", () =>
+{
+    robot.Press("TransfersButton");
+    robot.Row("Large file.bin");
+    robot.Shot("Transfers");
+});
+Step("Several files are downloaded", () =>
+{
+    Page("Files");
+    robot.Click(robot.Row("Large file.bin"));
+    robot.Key(Keys.A, control: true);
+    robot.Press("DownloadButton");
+    Until(() => File.Exists(Path.Combine(downloads, "Large file.bin")) && File.Exists(Path.Combine(downloads, "Small file.txt")), "both files on the disk", 60);
+    if (!File.ReadAllBytes(Path.Combine(downloads, "Large file.bin")).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(local, "Large file.bin")))) throw new ExpectationException("The file came back different.");
+});
+Step("A file is dragged into a folder", () =>
+{
+    robot.Key(Keys.N, control: true, shift: true);
+    robot.Find("PrimaryButton");
+    robot.Type("Inside");
+    Dialog("Create");
+    robot.Click(robot.Row("Small file.txt"));
+    robot.Drag(Middle(robot.Row("Small file.txt")), Middle(robot.Row("Inside")), () => robot.Screen("Dragging to a folder"));
+    Until(() => robot.TryRow("Small file.txt") is null, "the file to leave", 20);
+    robot.DoubleClick(robot.Row("Inside"));
+    robot.Row("Small file.txt");
+});
+Step("A file is dragged out to Explorer, and one dragged in", () =>
+{
+    var outside = Directory.CreateDirectory(Path.Combine(work, "Outside")).FullName;
+    File.WriteAllText(Path.Combine(outside, "From the PC.txt"), "from the PC");
+    var hwnd = robot.Window.Current.NativeWindowHandle;
+    MoveWindow(hwnd, 0, 0, 620, 740, true);
+    using var explorer = Process.Start("explorer.exe", $"\"{outside}\"");
+    var other = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass"))), "Explorer", 30);
+    try
+    {
+        MoveWindow(other.Current.NativeWindowHandle, 620, 0, 400, 740, true);
+        Thread.Sleep(2500);
+        SetForegroundWindow(hwnd);
+        Thread.Sleep(500);
+        var there = other.Current.BoundingRectangle;
+        robot.Click(robot.Row("Small file.txt"));
+        robot.Drag(Middle(robot.Row("Small file.txt")), new(there.X + there.Width / 2, there.Y + there.Height * 0.7), () => robot.Screen("Dragging to Explorer"));
+        Until(() => File.Exists(Path.Combine(outside, "Small file.txt")), "the file in the folder of Explorer", 20);
+        Until(() => { try { return File.ReadAllText(Path.Combine(outside, "Small file.txt")) == "small"; } catch (IOException) { return false; } }, "its contents");
+
+        var file = Wait(() => other.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem), new PropertyCondition(AutomationElement.NameProperty, "From the PC.txt")))
+            ?? other.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem), new PropertyCondition(AutomationElement.NameProperty, "From the PC"))), "the file in Explorer");
+        var list = robot.Window.Current.BoundingRectangle;
+        robot.Drag(Middle(file), new(list.X + list.Width / 2, list.Y + list.Height * 0.7), () => robot.Screen("Dragging from Explorer"));
+        robot.Row("From the PC.txt", 20);
+    }
+    finally
+    {
+        try { ((WindowPattern)other.GetCurrentPattern(WindowPattern.Pattern)).Close(); } catch (Exception e) when (e is InvalidOperationException or ElementNotAvailableException) { }
+        MoveWindow(hwnd, 20, 10, 1240, 780, true);
+        SetForegroundWindow(hwnd);
+    }
+});
+Step("Deleting asks first, and the trash gives it back", () =>
+{
+    robot.Click(robot.Row("Small file.txt"));
+    robot.Key(Keys.Delete);
+    robot.Find("PrimaryButton");
+    robot.Shot("Delete");
+    Dialog("Delete");
+    Until(() => robot.TryRow("Small file.txt") is null, "the file to go");
+    Page("Trash");
+    robot.Click(robot.Row("Small file.txt"));
+    robot.Shot("Trash");
+    robot.Press("RestoreButton");
+    Until(() => robot.TryRow("Small file.txt") is null, "the file to leave the trash");
+    Page("Files");
+    robot.Key(Keys.R, control: true);
+    robot.Row("Small file.txt");
+});
+Step("Search looks in all folders", () =>
+{
+    robot.Press(robot.Find("Files", within: robot.Find("Breadcrumb")));
+    robot.Key(Keys.F, control: true);
+    robot.Type("boat");
+    robot.Row("Boat trip.mp4", 20);
+    robot.Shot("Search");
+    robot.Key(Keys.Escape);
+    robot.Row("Many");
+});
+Step("A folder of 3000 files opens and scrolls without waiting", () =>
+{
+    var watch = Stopwatch.StartNew();
+    robot.DoubleClick(robot.Row("Many"));
+    robot.Row("File 1.txt", 20);
+    Until(() => robot.TextOf("CountsText").Contains('3'), "the count");
+    Console.WriteLine($"    first rows after {watch.ElapsedMilliseconds} ms (including 200 ms of the click)");
+    MoveTo(Middle(robot.Find("FileList")));
+    watch.Restart();
+    for (var i = 0; i < 40; i++) { Wheel(-5); Thread.Sleep(15); }
+    robot.Find("CountsText");
+    Console.WriteLine($"    answers {watch.ElapsedMilliseconds - 600} ms after scrolling");
+    watch.Restart();
+    robot.Key(Keys.End);
+    robot.Row("File 3000.txt");
+    robot.Key(Keys.A, control: true);
+    Until(() => robot.TextOf("SelectionText").Contains("3"), "everything selected");
+    Console.WriteLine($"    end and select all: {watch.ElapsedMilliseconds} ms");
+    app.Refresh();
+    Console.WriteLine($"    memory: {app.WorkingSet64 >> 20} MB");
+    robot.Shot("3000 files");
+    robot.Key(Keys.Escape);
+});
+Step("A file is shared and the link shows under Shared", () =>
+{
+    Folder("Documents");
+    robot.Click(robot.Row("Summer house.pdf"));
+    robot.Press("ShareButton");
+    robot.Press("Create link");
+    Until(() => robot.Try("LinkBox") is not null, "the link");
+    robot.Shot("Share");
+    robot.Press("CloseButton");
+    Page("Shared");
+    robot.Row("Summer house.pdf");
+    robot.Shot("Shared");
+});
+Step("A favorite shows under Favorites", () =>
+{
+    Folder("Documents");
+    robot.Click(robot.Row("Notes.md"));
+    robot.Click(robot.Row("Notes.md"), right: true);
+    robot.Press(Wait(() => Popup("Add to favorites"), "the menu"));
+    Page("Favorites");
+    robot.Row("Notes.md");
+    robot.Shot("Favorites");
+});
+foreach (var (page, sign) in new[] { ("Recent files", "Alps at dawn.jpg"), ("Storage", "Largest folders"), ("Users", "viewer"), ("Security log", "admin"), ("Account", "Change password") })
+    Step($"{page} shows its contents", () => { Page(page); Until(() => Said().Contains(sign), $"“{sign}”", 30); Thread.Sleep(600); robot.Shot(page); });
+Step("Settings change the look at once", () =>
+{
+    Page("Settings");
+    robot.Find("ThemeBox");
+    robot.Shot("Settings");
+    var theme = robot.Find("ThemeBox");
+    ((ExpandCollapsePattern)theme.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
+    robot.Press(Wait(() => Popup("Dark"), "the choice Dark"));
+    Thread.Sleep(500);
+    robot.Shot("Settings, dark");
+    Folder("Photos");
+    Thread.Sleep(1000);
+    robot.Shot("Photos, dark");
+    Page("Home");
+    robot.Shot("Home, dark");
+});
+Step("It closes", Stop);
+Step("After a restart it is still signed in", () =>
+{
+    Start();
+    robot.Find("AccountButton", 30);
+    Page("Files");
+    robot.Row("Photos");
+});
+Step("Two-step verification is turned on with a code from a text message", () =>
+{
+    robot.Press("AccountButton");
+    robot.Press(Wait(() => Popup("Add or manage servers…"), "the menu"));
+    robot.Shot("Servers");
+    SignIn(codeUrl, "editor2", "editor2-test-pass-123");
+    robot.Find("Browse all files", 30);
+    if (robot.Try("Users", robot.Find("Navigation")) is not null) throw new ExpectationException("An editor sees the page of the administrator.");
+    Page("Account");
+    robot.Press("EnableTwoFactor");
+    robot.Find("PrimaryButton");
+    robot.Key(Keys.A, control: true);
+    robot.Type("+31612345678");
+    robot.Shot("Phone number");
+    Dialog("Next");
+    robot.Find("PrimaryButton");
+    robot.Type("editor2-test-pass-123");
+    Dialog("Continue");
+    robot.Find("StageCode");
+    robot.Fill("StageCode", LastCode());
+    robot.Press("Confirm");
+    robot.Find("RecoveryCodes");
+    robot.Shot("Recovery codes");
+});
+Step("Signing in then takes such a code", () =>
+{
+    robot.Press("AccountButton");
+    robot.Press(Wait(() => Popup("Sign out"), "the menu"));
+    robot.Find("PasswordBox", 30);
+    SignIn(codeUrl, "editor2", "editor2-test-pass-123");
+    robot.Find("CodeBox", 30);
+    var before = LastCode();
+    if (robot.Find("SendCodeButton").Current.IsEnabled) robot.Press("SendCodeButton");
+    Until(() => LastCode() != before, "a new text message");
+    robot.Shot("Code");
+    robot.Fill("CodeBox", LastCode());
+    robot.Press("VerifyButton");
+    robot.Find("Browse all files", 30);
+});
+Step("It closes", Stop);
+
+Console.WriteLine();
+var errors = Path.Combine(data, "errors.log");
+if (File.Exists(errors)) Console.WriteLine($"errors.log:\n{File.ReadAllText(errors)}");
+var failed = results.Count(r => r.Problem is not null);
+Console.WriteLine($"{results.Count - failed} of {results.Count} steps passed.");
+return failed == 0 ? 0 : 1;
+
+static string LastCode() => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Environment.GetEnvironmentVariable("CLOUDHUB_TEST_SMS_LOG")!), @"\b\d{6}\b").Last().Value;
+
+// Menus are windows of their own, over the first one.
+AutomationElement? Popup(string name) => AutomationElement.RootElement.FindFirst(TreeScope.Descendants, new AndCondition(
+    new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id), new PropertyCondition(AutomationElement.NameProperty, name), new PropertyCondition(AutomationElement.IsOffscreenProperty, false),
+    new OrCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem), new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.RadioButton))));
