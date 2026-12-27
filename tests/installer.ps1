@@ -52,7 +52,7 @@ Check 'it stops when asked' { $p.ExitCode -eq 0 -and -not (Running) }
 
 if (-not (Test-Path $run)) { New-Item $run | Out-Null }
 Set-ItemProperty $run 'CloudHub Desktop' "`"$exe`" --background"
-cmdkey /generic:"CloudHub Desktop/test/password" /user:test /pass:test
+Start-Process cmdkey '/generic:"CloudHub Desktop/test/password" /user:test /pass:test' -Wait -NoNewWindow
 Set-Content "$data\kept.txt" 'kept'
 Start-Process $exe
 Check 'it runs while being removed' { (Running).Count -eq 1 }

@@ -14,6 +14,7 @@ public sealed record Crumb(string Name, string Path);
 /// <summary>The file browser: one folder, or the results of a search in it.</summary>
 public sealed partial class BrowserViewModel : PageViewModel
 {
+    private const string SearchResults = "Search results";
     private static readonly TimeSpan SearchPause = TimeSpan.FromMilliseconds(400);
     private readonly IFileService _files;
     private readonly IFavoritesService _favorites;
@@ -52,7 +53,7 @@ public sealed partial class BrowserViewModel : PageViewModel
     // ---- What is shown ----
 
     public RangeCollection<FileRow> Items { get; } = [];
-    [ObservableProperty][NotifyPropertyChangedFor(nameof(FolderName))] public partial string Path { get; private set; } = "/";
+    [ObservableProperty][NotifyPropertyChangedFor(nameof(FolderName), nameof(Heading))] public partial string Path { get; private set; } = "/";
     [ObservableProperty] public partial IReadOnlyList<Crumb> Crumbs { get; private set; } = [new("Files", "/")];
     [ObservableProperty] public partial ViewMode View { get; set; }
     [ObservableProperty] public partial SortKey Sort { get; set; }
@@ -61,13 +62,14 @@ public sealed partial class BrowserViewModel : PageViewModel
     [ObservableProperty] public partial bool ShowDetails { get; set; }
     /// <summary>What is typed in the search box.</summary>
     [ObservableProperty] public partial string Query { get; set; } = "";
-    [ObservableProperty] public partial bool IsSearching { get; private set; }
+    [ObservableProperty][NotifyPropertyChangedFor(nameof(Heading))] public partial bool IsSearching { get; private set; }
     [ObservableProperty] public partial string Counts { get; private set; } = "";
     [ObservableProperty] public partial string EmptyTitle { get; private set; } = "";
     [ObservableProperty] public partial string EmptyText { get; private set; } = "";
     /// <summary>A row to scroll to and select, after going to a file rather than a folder.</summary>
     public event Action<FileRow>? Reveal;
 
+    public string Heading => IsSearching ? SearchResults : FolderName;
     public string FolderName => Path == "/" ? "Files" : VirtualPath.NameOf(Path);
     public bool CanGoBack => _at > 0 || IsSearching;
     public bool CanGoForward => _at < _history.Count - 1;
@@ -177,7 +179,7 @@ public sealed partial class BrowserViewModel : PageViewModel
     private void ShowCrumbs()
     {
         var crumbs = VirtualPath.Crumbs(Path).Select(c => new Crumb(c.Name, c.Path));
-        Crumbs = [.. IsSearching ? crumbs.Append(new Crumb("Search results", Path)) : crumbs];
+        Crumbs = [.. IsSearching ? crumbs.Append(new Crumb(SearchResults, Path)) : crumbs];
     }
 
     private void Moved()

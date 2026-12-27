@@ -25,7 +25,7 @@ Directory.CreateDirectory(data);
 new SettingsService(new AppPaths(data, Path.Combine(data, "cache"))).Update(s => s with { DownloadFolder = downloads, CloseToTray = false, Theme = ThemeChoice.Light });
 Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
 
-if (Environment.GetEnvironmentVariable("CI") is not null) EnlargeScreen(1920, 1080);
+if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); PassWelcome(); }
 
 var robot = new Robot(shots);
 Process app = null!;
@@ -242,35 +242,6 @@ Step("Several files are downloaded", () =>
     Until(() => File.Exists(Path.Combine(downloads, "Large file.bin")) && File.Exists(Path.Combine(downloads, "Small file.txt")), "both files on the disk", 60);
     if (!File.ReadAllBytes(Path.Combine(downloads, "Large file.bin")).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(local, "Large file.bin")))) throw new ExpectationException("The file came back different.");
 });
-foreach (var mode in new[] { "thread", "thread+post", "ui+post", "ui" })
-    Step($"Experiment: {mode}", () =>
-    {
-        File.WriteAllText(Path.Combine(data, "dragmode.txt"), mode);
-        var outside = Directory.CreateDirectory(Path.Combine(work, "Experiment")).FullName;
-        var hwnd = robot.Window.Current.NativeWindowHandle;
-        MoveWindow(hwnd, 0, 0, 900, 900, true);
-        using var explorer = Process.Start("explorer.exe", $"\"{outside}\"");
-        var other = Wait(() => AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass")), "Explorer", 30);
-        MoveWindow(other.Current.NativeWindowHandle, 900, 0, 900, 900, true);
-        Thread.Sleep(2000);
-        SetForegroundWindow(hwnd);
-        Pause();
-        robot.Drag(Middle(robot.Row("Small file.txt")), new(1450, 650), () => robot.Screen($"Experiment {mode}"));
-        var there = false;
-        for (var i = 0; i < 30 && !there; i++) { Thread.Sleep(200); there = File.Exists(Path.Combine(outside, "Small file.txt")); }
-        robot.Screen($"Experiment {mode}, after");
-        robot.Key(Keys.Escape); robot.Key(Keys.Escape);
-        Thread.Sleep(500);
-        Console.WriteLine($"    file there: {there}\n{File.ReadAllText(Path.Combine(data, "drag.log"))}");
-        File.Delete(Path.Combine(data, "drag.log"));
-        try { ((WindowPattern)other.GetCurrentPattern(WindowPattern.Pattern)).Close(); } catch (Exception e) when (e is InvalidOperationException or ElementNotAvailableException) { }
-        Thread.Sleep(500);
-        Directory.Delete(outside, true);
-        File.Delete(Path.Combine(data, "dragmode.txt"));
-        MoveWindow(hwnd, 40, 30, 1360, 860, true);
-        SetForegroundWindow(hwnd);
-        Pause();
-    });
 Step("A file is dragged into a folder", () =>
 {
     robot.Key(Keys.N, control: true, shift: true);
@@ -420,8 +391,8 @@ Step("After a restart it is still signed in", () =>
 {
     Start();
     robot.Find("AccountButton", 30);
-    Page("Files");
-    robot.Row("Photos");
+    // Where it was left, and that is what it should do.
+    robot.Row("Alps at dawn.jpg");
 });
 Step("Two-step verification is turned on with a code from a text message", () =>
 {

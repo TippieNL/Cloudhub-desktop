@@ -268,7 +268,7 @@
                     </StackPanel>
                     <StackPanel Spacing="8" Visibility="{x:Bind ui:Ui.Not(ViewModel.HasOne), Mode=OneWay}">
                         <FontIcon Glyph="&#xE8B7;" FontSize="36" HorizontalAlignment="Left" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                        <TextBlock Text="{x:Bind ViewModel.FolderName, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.Heading, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBlock Text="{x:Bind ViewModel.Counts, Mode=OneWay}" Style="{StaticResource Quiet}" />
                         <TextBlock Text="{x:Bind ViewModel.SelectionText, Mode=OneWay}" Style="{StaticResource Quiet}" />
                     </StackPanel>

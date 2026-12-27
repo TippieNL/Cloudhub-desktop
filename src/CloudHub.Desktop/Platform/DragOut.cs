@@ -2,11 +2,11 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 using System.Text;
+using CloudHub.Core.Abstractions;
 using CloudHub.Core.Helpers;
 using CloudHub.Core.Models;
 using CloudHub.Core.Services;
 using CloudHub.Core.Services.Transfers;
-using Microsoft.UI.Dispatching;
 
 namespace CloudHub.Desktop.Platform;
 
@@ -38,53 +38,15 @@ internal static class DragOut
     public static async Task RunAsync(IReadOnlyList<FileEntry> entries)
     {
         Current = [.. entries.Select(e => e.Path)];
-        var api = App.Get<IApiService>();
-        var window = Native.GetCurrentThreadId();
-        // EXPERIMENT
-        var file = Path.Combine(App.Paths.DataFolder, "dragmode.txt");
-        var mode = File.Exists(file) ? File.ReadAllText(file).Trim() : "thread";
-        var (parcel, thread) = await Task.Run(() => (Wrap(new VirtualFiles(api, entries)), OwnThread.Value));
-        if (mode.StartsWith("thread")) thread.TryEnqueue(() => Drag(window, parcel, mode));
-        else Drag(0, parcel, mode);
-    }
-
-    private static readonly Lazy<DispatcherQueue> OwnThread = new(() =>
-    {
-        var ready = new TaskCompletionSource<DispatcherQueue>();
-        var thread = new Thread(() =>
+        try
         {
-            Native.OleInitialize(0);
-            var queue = DispatcherQueueController.CreateOnCurrentThread().DispatcherQueue;
-            ready.SetResult(queue);
-            queue.RunEventLoop();
-        }) { IsBackground = true, Name = "Drag and drop" };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return ready.Task.Result;
-    });
-
-    private static void Log(string text) { lock (Wrappers) File.AppendAllText(Path.Combine(App.Paths.DataFolder, "drag.log"), $"{DateTime.Now:HH:mm:ss.fff} {text}\n"); }
-
-    private static unsafe void Feed(uint thread, bool post, CancellationToken done)
-    {
-        nint last = -1;
-        var name = stackalloc char[100];
-        while (!done.IsCancellationRequested)
+            var api = App.Get<IApiService>();
+            Drag(await Task.Run(() => Wrap(new VirtualFiles(api, entries))));
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException)
         {
-            Thread.Sleep(15);
-            var info = new Native.GuiThread { Size = Marshal.SizeOf<Native.GuiThread>() };
-            if (!Native.GetGUIThreadInfo(thread, ref info)) continue;
-            if (info.Capture != last)
-            {
-                var n = info.Capture == 0 ? 0 : Native.GetClassName(info.Capture, name, 100);
-                Log($"  capture {info.Capture:X} {new string(name, 0, n)} button {Native.GetAsyncKeyState(1) < 0}");
-                last = info.Capture;
-            }
-            if (info.Capture == 0 || !post) continue;
-            Native.GetCursorPos(out var at);
-            Native.ScreenToClient(info.Capture, ref at);
-            var down = Native.GetAsyncKeyState(1) < 0;
-            Native.PostMessage(info.Capture, down ? 0x200u : 0x202u, down ? 1 : 0, (at.Y << 16) | (at.X & 0xFFFF));
+            App.Report(e);
+            App.Get<INotices>().Show("Windows could not start dragging. Use Download instead.", NoticeKind.Error);
         }
     }
 
@@ -101,13 +63,8 @@ internal static class DragOut
     }
 
     /// <summary>Returns when the button is let go. The window keeps working in the meantime.</summary>
-    private static unsafe void Drag(uint window, nint parcel, string mode)
+    private static unsafe void Drag(nint parcel)
     {
-        var mine = Native.GetCurrentThreadId();
-        using var over = new CancellationTokenSource();
-        Log($"{mode}: starts, button {Native.GetAsyncKeyState(1) < 0}");
-        if (window != 0) Log($"  attached {Native.AttachThreadInput(mine, window, true)}");
-        var feed = Task.Run(() => Feed(mine, mode.EndsWith("post"), over.Token));
         Marshal.ThrowExceptionForHR(Native.CoGetInterfaceAndReleaseStream(parcel, DataObjectId, out var files));
         nint whole = 0;
         try
@@ -120,15 +77,35 @@ internal static class DragOut
                 ((delegate* unmanaged[Stdcall]<nint, int, int>)(*(nint**)async)[3])(async, 1);
                 Marshal.Release(async);
             }
-            var hr = Native.SHDoDragDrop(0, whole, 0, Copy | Move, out var effect);
-            Log($"  ends with {hr:X8}, effect {effect}, button {Native.GetAsyncKeyState(1) < 0}");
+            using var over = new CancellationTokenSource();
+            var (thread, going) = (Native.GetCurrentThreadId(), over.Token);
+            _ = Task.Run(() => PassMouseAsync(thread, going));
+            try { Marshal.ThrowExceptionForHR(Native.SHDoDragDrop(0, whole, 0, Copy | Move, out _)); }
+            finally { over.Cancel(); }
         }
         finally
         {
-            over.Cancel();
-            if (window != 0) Native.AttachThreadInput(mine, window, false);
             if (whole != 0) Marshal.Release(whole);
             Marshal.Release(files);
+        }
+    }
+
+    /// <summary>
+    /// WinUI has the mouse sent to its thread as "pointer" messages, and the drag and drop of Windows only listens to
+    /// those of the mouse. It would never see the pointer move or the button go up, and the window would hang until
+    /// somebody pressed Escape. So for the time of the drag its own window, which has captured the mouse, is told.
+    /// </summary>
+    private static async Task PassMouseAsync(uint thread, CancellationToken over)
+    {
+        const uint moved = 0x200, released = 0x202;
+        var info = new Native.ThreadInput { Size = Marshal.SizeOf<Native.ThreadInput>() };
+        while (!over.IsCancellationRequested)
+        {
+            await Task.Delay(10, CancellationToken.None);
+            if (!Native.GetGUIThreadInfo(thread, ref info) || info.Capture == 0 || !Native.GetCursorPos(out var at) || !Native.ScreenToClient(info.Capture, ref at)) continue;
+            var down = Native.GetAsyncKeyState(1) < 0;
+            var keys = (down ? 1 : 0) | (Native.GetAsyncKeyState(0x10) < 0 ? 4 : 0) | (Native.GetAsyncKeyState(0x11) < 0 ? 8 : 0);
+            Native.PostMessage(info.Capture, down ? moved : released, keys, (at.Y << 16) | (at.X & 0xFFFF));
         }
     }
 

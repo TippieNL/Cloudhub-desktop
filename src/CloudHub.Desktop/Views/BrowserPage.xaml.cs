@@ -26,7 +26,7 @@ public sealed partial class ColumnWidths : ObservableObject
 
 public sealed partial class BrowserPage : Page, IRefreshable
 {
-    private bool _restoring;
+    private bool _restoring, _keepFocus;
 
     public BrowserPage()
     {
@@ -39,6 +39,9 @@ public sealed partial class BrowserPage : Page, IRefreshable
             if (e.PropertyName is nameof(BrowserViewModel.View)) ShowView();
             if (e.PropertyName is nameof(BrowserViewModel.ShowDetails)) Arrange();
             if (e.PropertyName is nameof(BrowserViewModel.ShowContent)) UpdateLists();
+            // Before the rows of the old folder go, and the focus with them.
+            if (e.PropertyName is nameof(BrowserViewModel.Path)) _keepFocus = XamlRoot is not null && IsInList(FocusManager.GetFocusedElement(XamlRoot));
+            if (e.PropertyName is nameof(BrowserViewModel.Path) or nameof(BrowserViewModel.ShowContent)) DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, KeepFocus);
         };
         ViewModel.Reveal += Reveal;
         ShowView();
@@ -51,6 +54,16 @@ public sealed partial class BrowserPage : Page, IRefreshable
     public void Refresh() => ViewModel.RefreshCommand.Execute(null);
     public void FocusSearch() { SearchBox.Focus(FocusState.Keyboard); }
     public void FocusList() => Files.Focus(FocusState.Programmatic);
+
+    private bool IsInList(object? element) => ReferenceEquals(element, Files) || (element is SelectorItem item && Files.IndexFromContainer(item) >= 0);
+
+    /// <summary>Somebody who opened a folder with the keyboard goes on with it in the new one.</summary>
+    private void KeepFocus()
+    {
+        if (!_keepFocus || !ViewModel.ShowContent || XamlRoot is null) return;
+        _keepFocus = false;
+        if (FocusManager.GetFocusedElement(XamlRoot) is var now && now is not TextBox && !IsInList(now)) FocusList();
+    }
 
     // ---- Looks ----
 
