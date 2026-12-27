@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Installs, updates and removes CloudHub Desktop, and checks what is left behind.
+  Installs, updates and removes CloudHub Desktop, starts the portable version, and checks what is left behind.
 
 .DESCRIPTION
   Works on the real profile of whoever runs it, so only for a build machine or a virtual one.
@@ -8,7 +8,7 @@
 .EXAMPLE
   pwsh tests/installer.ps1 -Setup artifacts/release/CloudHubDesktop-1.0.0-x64-setup.exe
 #>
-param([Parameter(Mandatory)] [string] $Setup, [switch] $Force)
+param([Parameter(Mandatory)] [string] $Setup, [string] $Portable, [switch] $Force)
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI -and -not $Force) { throw 'This removes the CloudHub Desktop you use, with its settings. Run it on a virtual machine, or with -Force.' }
 $Setup = (Resolve-Path $Setup).Path
@@ -67,3 +67,16 @@ $p = Start-Process $exe '--forget-everything' -PassThru -Wait
 Check 'settings and passwords go when asked' { $p.ExitCode -eq 0 -and -not (Test-Path $data) -and -not (cmdkey /list | Select-String 'CloudHub Desktop/') }
 Start-Process "$app\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
 Check 'and the program too' { -not (Test-Path $app) }
+
+if ($Portable) {
+    $folder = "$env:TEMP\CloudHub portable"
+    Expand-Archive $Portable $folder -Force
+    $exe = (Get-ChildItem $folder -Recurse -Filter CloudHubDesktop.exe).FullName
+    Start-Process $exe
+    Check 'the portable version starts and shows a window' { (Running).MainWindowTitle -eq 'CloudHub Desktop' }
+    $p = Start-Process $exe '--quit' -PassThru -Wait
+    Check 'it stops when asked too' { $p.ExitCode -eq 0 -and -not (Running) }
+    Check 'its settings are beside it' { Test-Path "$(Split-Path $exe)\data\settings.json" }
+    Check 'and nothing is in the profile' { -not (Test-Path $data) }
+    Remove-Item $folder -Recurse -Force
+}

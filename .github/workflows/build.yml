@@ -78,8 +78,8 @@ jobs:
       - name: Package
         shell: pwsh
         run: build/package.ps1
-      - name: Install, update and remove
+      - name: Install, update and remove, and start the portable version
         shell: pwsh
-        run: tests/installer.ps1 -Setup (Get-Item artifacts/release/*-setup.exe).FullName
+        run: tests/installer.ps1 -Setup (Get-Item artifacts/release/*-setup.exe).FullName -Portable (Get-Item artifacts/release/*-portable.zip).FullName
       - uses: actions/upload-artifact@v5
         with: { name: release, path: artifacts/release, retention-days: 30 }

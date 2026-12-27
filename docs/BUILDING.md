@@ -85,5 +85,5 @@ decoder, so there the thumbnails stay icons and the app explains what is missing
 
 ### Installer test
 
-`tests/installer.ps1` installs, updates and removes the app. It uses the real user profile, so it only
+`tests/installer.ps1` installs, updates and removes the app, and starts the portable version. It uses the real user profile, so it only
 runs on a build machine, or elsewhere with `-Force`.
