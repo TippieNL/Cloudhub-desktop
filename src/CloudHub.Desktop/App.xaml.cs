@@ -28,9 +28,6 @@ public partial class App : Application
     {
         InitializeComponent();
         UnhandledException += (_, e) => { Report(e.Exception); e.Handled = _services is not null && Window is not null; };
-        // EXPERIMENT: remove once the crash after a second start is understood.
-        if (Environment.GetEnvironmentVariable("CLOUDHUB_DESKTOP_TRACE") is { Length: > 0 } trace)
-            AppDomain.CurrentDomain.FirstChanceException += (_, e) => { try { File.AppendAllText(trace, $"{DateTime.Now:HH:mm:ss.fff} thread {Environment.CurrentManagedThreadId} {e.Exception.GetType().Name} {e.Exception.HResult:X8} {e.Exception.Message}\n{new System.Diagnostics.StackTrace(1)}\n"); } catch (IOException) { } };
         TaskScheduler.UnobservedTaskException += (_, e) => { Report(e.Exception); e.SetObserved(); };
     }
 
@@ -90,7 +87,8 @@ public partial class App : Application
         Window = new MainWindow();
         Window.Start(hidden: background || Get<ISettingsService>().Current.StartMinimized);
         // Started a second time: the window that is there comes forward.
-        Program.OnOpen(() => queue.Run(() => { if (Window.BringToFront()) Program.Opened(); }));
+        // After all that is waiting, because that may be the click that closes the window.
+        Program.OnOpen(() => queue.Run(() => { if (Window.BringToFront()) Program.Opened(); }, DispatcherQueuePriority.Low));
         Program.OnQuit(() => queue.Run(() => Window.Exit()));
     }
 

@@ -26,7 +26,6 @@ var (data, downloads, local) = (Path.Combine(work, "data"), Directory.CreateDire
 Directory.CreateDirectory(data);
 new SettingsService(new AppPaths(data, Path.Combine(data, "cache"))).Update(s => s with { DownloadFolder = downloads, CloseToTray = false, Theme = ThemeChoice.Light });
 Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_DATA", data);
-Environment.SetEnvironmentVariable("CLOUDHUB_DESKTOP_TRACE", Path.Combine(work, "trace.log"));
 
 if (Environment.GetEnvironmentVariable("CI") is not null) { EnlargeScreen(1920, 1080); EndWelcome(); KeepTerminalsAway(); }
 
@@ -80,7 +79,6 @@ void Step(string name, Action test, bool essential = false)
         Thread.Sleep(3000);
         using var log = new EventLog("Application");
         foreach (var entry in log.Entries.Cast<EventLogEntry>().Where(e => e.TimeGenerated > DateTime.Now.AddMinutes(-2) && (e.Source is ".NET Runtime" or "Application Error")).TakeLast(3)) Console.WriteLine($"    {entry.TimeGenerated:HH:mm:ss} {entry.Source}: {entry.Message}");
-        if (File.Exists(Path.Combine(work, "trace.log"))) Console.WriteLine($"    TRACE\n{string.Join('\n', File.ReadLines(Path.Combine(work, "trace.log")).TakeLast(150))}\n    END OF TRACE");
     }
     hopeless = essential && problem is not null;
     results.Add((name, problem, watch.Elapsed.TotalSeconds));
@@ -219,6 +217,10 @@ Step("A folder opens with a double click, and shows pictures as tiles", () =>
     robot.Shot("Photos in a list");
     robot.Press("GridToggle");
     Thread.Sleep(2500);
+    // Away from the button, whose hint would be in the picture.
+    var list = robot.Window.Current.BoundingRectangle;
+    MoveTo(new(list.Right - 100, list.Bottom - 100));
+    Thread.Sleep(1200);
     robot.Shot("Photos as tiles");
 });
 Step("A picture opens, zooms and turns", () =>
@@ -487,7 +489,7 @@ Step("A large upload pauses and goes on, and Windows tells when it is done", () 
     robot.Press("TransfersButton");
     robot.Row("Long film.bin");
     Until(() => PercentDone() >= 40, "40%", 90);
-    robot.Screen("A transfer going on");
+    robot.Shot("A transfer going on");
     robot.Press("PauseAll");
     Until(() => Said().Contains("Paused"), "the pause");
     var before = Said();
